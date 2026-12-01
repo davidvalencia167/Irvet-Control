@@ -289,7 +289,8 @@ function App() {
     ? ["ELDER", "CARLOS"].includes(normalizeLoginValue(authUser.usuario))
     : false;
   const canViewDispatch = authUser
-    ? ["Administrador", "Domiciliario multiservicios"].includes(authUser.rol)
+    ? ["Administrador", "Domiciliario multiservicios"].includes(authUser.rol) ||
+      normalizeLoginValue(authUser.usuario) === "ELDER"
     : false;
 
   const handleAuthLogin = async (
@@ -462,16 +463,11 @@ if (authLoading) {
   };
 
   const visibleModule =
-    authUser.rol === "Domiciliario multiservicios"
-      ? "dispatch"
-      : (!canViewDashboard && activeModule === "dashboard") ||
-          (!canViewDispatch && activeModule === "dispatch")
-        ? "services"
-        : activeModule;
-  const visibleSidebarItems =
-    authUser.rol === "Domiciliario multiservicios"
-      ? sidebarItems.filter((item) => item.key === "dispatch")
-      : sidebarItems;
+    (!canViewDashboard && activeModule === "dashboard") ||
+    (!canViewDispatch && activeModule === "dispatch")
+      ? "services"
+      : activeModule;
+  const visibleSidebarItems = sidebarItems;
 
   if (visibleModule === "dashboard") {
     return (
