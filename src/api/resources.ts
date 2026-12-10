@@ -1,6 +1,7 @@
 import type { ComboCatalogo, ServicioCatalogo } from "../constants/services";
 import type { Cliente, Medico, Orden, Responsable } from "../types";
 import type { DailyTask, TaskCategory, TaskForm } from "../types/tasks";
+import type { Parameter } from "../types/parameters";
 import { getCurrentUser, setSessionMarker } from "./auth";
 
 
@@ -172,6 +173,24 @@ export const api = {
         return request<{ category: TaskCategory }>("/task-categories.php", {
             method: "POST",
             body: JSON.stringify({ name }),
+        });
+    },
+
+    async parameters() {
+        return request<{ parameters: Parameter[] }>("/parameters.php");
+    },
+
+    async saveParameter(parameter: Parameter, id?: string) {
+        return request<{ parameter: Parameter }>("/parameters.php", {
+            method: id ? "PUT" : "POST",
+            body: JSON.stringify({ ...parameter, id }),
+        });
+    },
+
+    async deleteParameter(id: string) {
+        return request("/parameters.php", {
+            method: "DELETE",
+            body: JSON.stringify({ id }),
         });
     },
 

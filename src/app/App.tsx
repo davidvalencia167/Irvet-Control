@@ -24,6 +24,7 @@ import ForgotPassword from "../Pages/PasswordRecovery/ForgotPassword";
 import ResetPassword from "../Pages/PasswordRecovery/ResetPassword";
 import { api } from "../api/resources";
 import Tasks from "../Pages/Tasks/Tasks";
+import Parameters from "../Pages/Parameters/Parameters";
 import type {
   DailyTask,
   TaskCategory,
@@ -40,6 +41,7 @@ type ModuleKey =
   | "manager"
   | "catalog"
   | "combos"
+  | "parameters"
   | "dispatch";
 
 const Dispatch = lazy(() => import("../Pages/Dispatch/Dispatch"));
@@ -324,6 +326,7 @@ useInactivityLogout(
       { key: "veterinary", label: "Médicos Veterinarios" },
       { key: "manager", label: "Responsables" },
       { key: "catalog", label: "Catálogo de Servicios" },
+      { key: "parameters", label: "Parámetros" },
       { key: "dispatch", label: "Centro de Despachos IA" },
     ];
 
@@ -663,6 +666,23 @@ if (authLoading) {
             onOrdersChange={setOrdenes}
           />
         </Suspense>
+      </MainLayout>
+    );
+  }
+
+  if (visibleModule === "parameters") {
+    return (
+      <MainLayout
+        ordenes={[]}
+        title="Parámetros"
+        showNewOrderButton={false}
+        activeModule={visibleModule}
+        onSelectModule={(moduleKey) => setActiveModule(moduleKey as ModuleKey)}
+        sidebarItems={visibleSidebarItems}
+        userName={authUser.nombre}
+        onLogout={handleAuthLogout}
+      >
+        <Parameters />
       </MainLayout>
     );
   }
