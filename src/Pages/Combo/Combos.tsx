@@ -9,8 +9,19 @@ interface CombosProps {
     onDelete: (id: string) => void;
 }
 
-const formatMoney = (value: number) =>
-    `$${value.toLocaleString("es-CO")}`;
+const formatMoney = (value: number | string) => {
+    const rawValue = typeof value === "number"
+        ? value
+        : Number(String(value).replace(/[^\d,.-]/g, "").replace(/\./g, "").replace(",", "."));
+
+    return `$${(Number.isFinite(rawValue) ? rawValue : 0).toLocaleString("es-CO")}`;
+};
+
+const cleanCurrencyText = (value: string) =>
+    value
+        .replace(/\s*(dólares?|usd)\s*/gi, " ")
+        .replace(/\s{2,}/g, " ")
+        .trim();
 
 
 export default function Combos({combos, catalogo, onAdd, onDelete}: CombosProps) {
@@ -173,7 +184,7 @@ export default function Combos({combos, catalogo, onAdd, onDelete}: CombosProps)
 
                                         <span className="flex-1">
                                             <span className="block text-[12px] font-semibold text-[#1B2B4B]">
-                                                {servicio.nombre}
+                                                {cleanCurrencyText(servicio.nombre)}
                                             </span>
                                             <span className="block text-[11px] text-[#6B7A99] mt-0.5">
                                                 {servicio.categoria} · {formatMoney(servicio.precio)}
@@ -266,7 +277,7 @@ export default function Combos({combos, catalogo, onAdd, onDelete}: CombosProps)
                                             <div className="flex items-start justify-between gap-3">
                                                 <div>
                                                     <h3 className="text-[15px] font-extrabold text-[#1B2B4B]">
-                                                        {combo.nombre}
+                                                        {cleanCurrencyText(combo.nombre)}
                                                     </h3>
                                                     <p className="text-[11px] text-[#6B7A99] mt-1">
                                                         {combo.servicios.length} servicios incluidos
@@ -283,7 +294,7 @@ export default function Combos({combos, catalogo, onAdd, onDelete}: CombosProps)
                                                     combo.servicios.map((servicio) => (
                                                         <div key={`${combo.id}-${servicio.nombre}`} className="flex items-center justify-between gap-3 text-[12px]">
                                                             <span className="text-[#6B7A99]">
-                                                                {servicio.nombre}
+                                                                {cleanCurrencyText(servicio.nombre)}
                                                             </span>
                                                             <span className="font-semibold text-[#1B2B4B]">
                                                                 {formatMoney(servicio.precio)}
