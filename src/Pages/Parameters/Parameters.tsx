@@ -883,8 +883,6 @@ function ParameterDialog({
               <div className="flex gap-1 overflow-x-auto border-b border-slate-100 bg-slate-50/70 px-3 pt-2 sm:px-5">
                 {([
                   ["species", "Especies", draft.species.length],
-                  ["references", "Referencias", draft.references.length],
-                  ["alerts", "Alertas", draft.alerts.length],
                 ] as const).map(([tab, title, count]) => (
                   <button
                     key={tab}
