@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
 import type { ComboCatalogo, ServicioCatalogo } from "../../constants/services";
-import { Plus, Trash2, X } from "lucide-react";
+import { Pencil, Plus, Trash2, X } from "lucide-react";
 
 interface CombosProps {
     combos: ComboCatalogo[];
     catalogo: Record<string, ServicioCatalogo[]>;
     onAdd: (combo: ComboCatalogo) => void;
+    onUpdate: (combo: ComboCatalogo) => void;
     onDelete: (id: string) => void;
 }
 
@@ -24,11 +25,12 @@ const cleanCurrencyText = (value: string) =>
         .trim();
 
 
-export default function Combos({combos, catalogo, onAdd, onDelete}: CombosProps) {
+export default function Combos({combos, catalogo, onAdd, onUpdate, onDelete}: CombosProps) {
     const [nombre, setNombre] = useState("");
     const [precio, setPrecio] = useState("");
     const [serviciosSeleccionados, setServiciosSeleccionados] = useState<ServicioCatalogo[]>([]);
     const [error, setError] = useState("");
+    const [comboEnEdicion, setComboEnEdicion] = useState<ComboCatalogo | null>(null);
 
     const serviciosDisponibles = useMemo(
         () =>
@@ -68,9 +70,10 @@ export default function Combos({combos, catalogo, onAdd, onDelete}: CombosProps)
         setPrecio("");
         setServiciosSeleccionados([]);
         setError("");
+        setComboEnEdicion(null);
     };
 
-    const handleAdd = () => {
+    const handleAdd = async () => {
         const nombreCombo = nombre.trim();
         const precioCombo = Number(precio);
 
@@ -89,14 +92,33 @@ export default function Combos({combos, catalogo, onAdd, onDelete}: CombosProps)
             return;
         }
 
-        onAdd({
-            id: crypto.randomUUID(),
+        const comboActualizado = {
+            id: comboEnEdicion?.id ?? crypto.randomUUID(),
             nombre: nombreCombo,
             servicios: serviciosSeleccionados,
             precio: precioCombo,
-        });
+        };
 
-        limpiarFormulario();
+        setError("");
+        try {
+            if (comboEnEdicion) {
+                await onUpdate(comboActualizado);
+            } else {
+                await onAdd(comboActualizado);
+            }
+            limpiarFormulario();
+        } catch (saveError) {
+            setError(saveError instanceof Error ? saveError.message : "No se pudo guardar el combo.");
+        }
+    };
+
+    const editarCombo = (combo: ComboCatalogo) => {
+        setComboEnEdicion(combo);
+        setNombre(combo.nombre);
+        setPrecio(String(combo.precio));
+        setServiciosSeleccionados(combo.servicios);
+        setError("");
+        document.getElementById("combo-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
     };
 
     return(
@@ -139,9 +161,9 @@ export default function Combos({combos, catalogo, onAdd, onDelete}: CombosProps)
                 </div>
             </div>
 
-            <div className="bg-white rounded-2xl border border-[rgba(27, 43, 75, 0.06)] p-6 shadow-sm">
+            <div id="combo-form" className="bg-white rounded-2xl border border-[rgba(27, 43, 75, 0.06)] p-6 shadow-sm">
                 <h2 className="text-[16px] font-extrabold text-[#1B2B4B]">
-                    Agregar nuevo combo
+                    {comboEnEdicion ? "Editar combo" : "Agregar nuevo combo"}
                 </h2>
 
                 <div className="grid grid-cols-2 gap-4 mt-4">
@@ -237,13 +259,13 @@ export default function Combos({combos, catalogo, onAdd, onDelete}: CombosProps)
 
                     <div className="flex items-center gap-3 mt-5">
                         <button type="button" onClick={handleAdd} className="flex items-center gap-2 text-white text-[13px] font-bold px-4 py-2.5 rounded-xl" style={{background: "#2BB5C3"}}>
-                            <Plus size={15}/>
-                            Agregar combo
+                            {comboEnEdicion ? <Pencil size={15}/> : <Plus size={15}/>}
+                            {comboEnEdicion ? "Guardar cambios" : "Agregar combo"}
                         </button>
 
                         <button type="button" onClick={limpiarFormulario} className="flex items-center gap-2 text-[13px] font-bold text-[#6B7A99] px-4 py-2.5 rounded-xl border border-[rgba(27,43,75,0.1)]">
                             <X size={14}/>
-                            Limpiar
+                            {comboEnEdicion ? "Cancelar edición" : "Limpiar"}
                         </button>
                     </div>
             </div>
@@ -284,9 +306,14 @@ export default function Combos({combos, catalogo, onAdd, onDelete}: CombosProps)
                                                     </p>
                                                 </div>
 
-                                                <button type="button" title="Eliminar combo" onClick={() => onDelete(combo.id)} className="p-2 rounded-lg bg-rose-50 text-rose-500 hover:bg-rose-100">
-                                                    <Trash2 size={14}/>
-                                                </button>
+                                                <div className="flex items-center gap-2">
+                                                    <button type="button" title="Editar combo" aria-label={`Editar ${cleanCurrencyText(combo.nombre)}`} onClick={() => editarCombo(combo)} className="p-2 rounded-lg bg-[#EAF9FB] text-[#2BB5C3] hover:bg-[#d8f3f6]">
+                                                        <Pencil size={14}/>
+                                                    </button>
+                                                    <button type="button" title="Eliminar combo" aria-label={`Eliminar ${cleanCurrencyText(combo.nombre)}`} onClick={() => onDelete(combo.id)} className="p-2 rounded-lg bg-rose-50 text-rose-500 hover:bg-rose-100">
+                                                        <Trash2 size={14}/>
+                                                    </button>
+                                                </div>
                                             </div>
 
                                             <div className="mt-4 space-y-2">

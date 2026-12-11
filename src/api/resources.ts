@@ -113,6 +113,13 @@ export const api = {
         });
     },
 
+    async updateCombo(combo: ComboCatalogo) {
+        return request("/combos.php", {
+            method: "PUT",
+            body: JSON.stringify(combo),
+        });
+    },
+
     async deleteCombo(id: string) {
         return request("/combos.php", {
             method: "DELETE",

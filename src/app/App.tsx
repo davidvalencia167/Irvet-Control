@@ -369,6 +369,12 @@ if (authLoading) {
     setCombos(result.combos);
   };
 
+  const handleUpdateCombo = async (combo: ComboCatalogo) => {
+    await api.updateCombo(combo);
+    const result = await api.combos();
+    setCombos(result.combos);
+  };
+
   const handleDeleteCombo = async (id: string) => {
     await api.deleteCombo(id);
     const result = await api.combos();
@@ -530,6 +536,7 @@ if (authLoading) {
                 combos={combos}
                 catalogo={catalogo}
                 onAdd={handleAddCombo}
+                onUpdate={handleUpdateCombo}
                 onDelete={handleDeleteCombo}
             />
           </MainLayout>
