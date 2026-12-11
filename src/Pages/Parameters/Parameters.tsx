@@ -660,7 +660,9 @@ function ParameterDialog({
       parameterId: draft.id,
       name: cleanedName,
       observations,
-      speciesId: ""
+      speciesId: "",
+      referenceText: "",
+      alertText: "",
     };
     updateDraft({ species: [...draft.species, species] });
     setFormError("");
@@ -1012,39 +1014,37 @@ function ParameterDialog({
                                 <Trash2 size={14} />
                               </button>
                             </div>
-                            <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2.5 sm:border-b-0 sm:border-r">
-                              <div>
-                                <span className="mb-1 block text-[10px] font-bold uppercase tracking-wide text-[#8290A5] sm:hidden">Referencia</span>
-                                <p className="text-[11px] text-[#6B7A99]">
-                                  {draft.references.filter((reference) => reference.speciesId === species.id).length} referencia(s)
-                                </p>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const hasReferences = draft.references.some((reference) => reference.speciesId === species.id);
-                                  if (!hasReferences) addReference(species.id);
-                                  setActiveTab("references");
-                                }}
-                                className="shrink-0 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-bold text-[#52617A] hover:border-[#2BB5C3] hover:text-[#168f9b]"
-                              >
-                                Configurar
-                              </button>
+                            <div className="border-b border-slate-100 px-3 py-2.5 sm:border-b-0 sm:border-r">
+                              <label className="mb-1 block text-[10px] font-bold uppercase tracking-wide text-[#8290A5] sm:hidden" htmlFor={`species-reference-${species.id}`}>Referencia</label>
+                              <input
+                                id={`species-reference-${species.id}`}
+                                value={species.referenceText ?? ""}
+                                onChange={(event) =>
+                                  updateDraft({
+                                    species: draft.species.map((item) =>
+                                      item.id === species.id ? { ...item, referenceText: event.target.value } : item,
+                                    ),
+                                  })
+                                }
+                                placeholder="Escribir referencia"
+                                className="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-[#1B2B4B] outline-none focus:border-[#2BB5C3] focus:ring-2 focus:ring-[#2BB5C3]/15"
+                              />
                             </div>
-                            <div className="flex items-center justify-between gap-2 px-3 py-2.5">
-                              <div>
-                                <span className="mb-1 block text-[10px] font-bold uppercase tracking-wide text-[#8290A5] sm:hidden">Alerta</span>
-                                <p className="text-[11px] text-[#6B7A99]">
-                                  {draft.alerts.length} alerta(s) del parámetro
-                                </p>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => setActiveTab("alerts")}
-                                className="shrink-0 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-bold text-[#52617A] hover:border-[#2BB5C3] hover:text-[#168f9b]"
-                              >
-                                Configurar
-                              </button>
+                            <div className="px-3 py-2.5">
+                              <label className="mb-1 block text-[10px] font-bold uppercase tracking-wide text-[#8290A5] sm:hidden" htmlFor={`species-alert-${species.id}`}>Alerta</label>
+                              <input
+                                id={`species-alert-${species.id}`}
+                                value={species.alertText ?? ""}
+                                onChange={(event) =>
+                                  updateDraft({
+                                    species: draft.species.map((item) =>
+                                      item.id === species.id ? { ...item, alertText: event.target.value } : item,
+                                    ),
+                                  })
+                                }
+                                placeholder="Escribir alerta"
+                                className="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-[#1B2B4B] outline-none focus:border-[#2BB5C3] focus:ring-2 focus:ring-[#2BB5C3]/15"
+                              />
                             </div>
                           </div>
                         ))

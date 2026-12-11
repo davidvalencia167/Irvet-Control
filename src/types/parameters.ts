@@ -8,6 +8,8 @@ export interface ParameterSpecies {
   parameterId: string;
   name: string;
   observations: string;
+  referenceText?: string;
+  alertText?: string;
 }
 
 export interface ParameterReference {
