@@ -414,6 +414,12 @@ if (authLoading) {
     setCatalogo(catalogWithFallback(result.catalog));
   };
 
+  const handleUpdateService = async (original: ServicioCatalogo, updated: ServicioCatalogo) => {
+    await api.updateService(original, updated);
+    const result = await api.catalog();
+    setCatalogo(catalogWithFallback(result.catalog));
+  };
+
   const handleDeleteService = async (categoria: string, nombre: string) => {
     await api.deleteService(categoria, nombre);
     const result = await api.catalog();
@@ -575,6 +581,7 @@ if (authLoading) {
         <ServiceCatalog
           catalogo={catalogo}
           onAdd={handleAddService}
+          onUpdate={handleUpdateService}
           onDelete={handleDeleteService}
         />
       </MainLayout>

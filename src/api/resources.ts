@@ -93,6 +93,21 @@ export const api = {
         });
     },
 
+    async updateService(original: ServicioCatalogo, updated: ServicioCatalogo) {
+        await request("/catalog.php", {
+            method: "DELETE",
+            body: JSON.stringify({
+                categoria: original.categoria,
+                nombre: original.nombre,
+            }),
+        });
+
+        return request("/catalog.php", {
+            method: "POST",
+            body: JSON.stringify(updated),
+        });
+    },
+
     async deleteService(categoria: string, nombre: string) {
         return request("/catalog.php", {
             method: "DELETE",
