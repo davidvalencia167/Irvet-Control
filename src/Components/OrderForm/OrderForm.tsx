@@ -359,6 +359,9 @@ function PaymentBlock({
                       onUpdateRow(row.id, "tipo", nextType);
                       if (nextType === "Pendiente") {
                         onUpdateRow(row.id, "valor", String(summary.pending));
+                      } else if (nextType === "Promoción" || nextType === "Obsequio") {
+                        onUpdateRow(row.id, "valor", "0");
+                        onUpdateRow(row.id, "medio", "");
                       }
                     }}
                     className={`${IC} w-full! h-10`}
@@ -389,7 +392,7 @@ function PaymentBlock({
 
                   <div>
                     <label className="block text-[10px] font-bold text-[#6B7A99] mb-1 uppercase">
-                      {tipo === "Descuento" ? "Valor del descuento" : tipo === "Pendiente" ? "Saldo pendiente" : "Valor"}
+                      {tipo === "Descuento" ? "Valor del descuento" : tipo === "Pendiente" ? "Saldo pendiente" : tipo === "Promoción" || tipo === "Obsequio" ? "Valor bloqueado" : "Valor"}
                     </label>
                     <input
                       type="number"
@@ -399,7 +402,7 @@ function PaymentBlock({
                         onUpdateRow(row.id, "valor", e.target.value)
                       }
                       placeholder="$0"
-                      disabled={tipo === "Pendiente"}
+                      disabled={tipo === "Pendiente" || tipo === "Promoción" || tipo === "Obsequio"}
                       className={`${IC} w-full! h-10 disabled:cursor-not-allowed disabled:opacity-70`}
                     />
                   </div>

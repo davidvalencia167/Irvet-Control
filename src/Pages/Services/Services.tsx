@@ -181,6 +181,8 @@ export default function Services({
         form.pagos.some(
           (p) =>
             (p.tipo ?? "Pago") !== "Pendiente" &&
+            p.tipo !== "Promoción" &&
+            p.tipo !== "Obsequio" &&
             (Number(p.valor || 0) <= 0 ||
               ((p.tipo ?? "Pago") === "Pago" && !p.medio)),
         )
