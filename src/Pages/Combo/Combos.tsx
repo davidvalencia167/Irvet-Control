@@ -20,7 +20,7 @@ const formatMoney = (value: number | string) => {
 
 const cleanCurrencyText = (value: string) =>
     value
-        .replace(/\s*(dólares?|usd)\s*/gi, " ")
+        .replace(/\s*(dólares?|dolares?|dollars?|usd|cop|pesos?)\s*/gi, " ")
         .replace(/\s{2,}/g, " ")
         .trim();
 
@@ -74,7 +74,7 @@ export default function Combos({combos, catalogo, onAdd, onUpdate, onDelete}: Co
     };
 
     const handleAdd = async () => {
-        const nombreCombo = nombre.trim();
+        const nombreCombo = cleanCurrencyText(nombre);
         const precioCombo = Number(precio);
 
         if(!nombreCombo) {
@@ -95,7 +95,10 @@ export default function Combos({combos, catalogo, onAdd, onUpdate, onDelete}: Co
         const comboActualizado = {
             id: comboEnEdicion?.id ?? crypto.randomUUID(),
             nombre: nombreCombo,
-            servicios: serviciosSeleccionados,
+            servicios: serviciosSeleccionados.map((servicio) => ({
+                ...servicio,
+                nombre: cleanCurrencyText(servicio.nombre),
+            })),
             precio: precioCombo,
         };
 

@@ -107,9 +107,11 @@ export const api = {
     },
 
     async addCombo(combo: ComboCatalogo) {
+        const { id, ...comboSinId } = combo;
+        void id;
         return request("/combos.php", {
             method: "POST",
-            body: JSON.stringify(combo)
+            body: JSON.stringify(comboSinId)
         });
     },
 
