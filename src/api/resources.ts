@@ -114,6 +114,10 @@ export const api = {
     },
 
     async updateCombo(combo: ComboCatalogo) {
+        await request("/combos.php", {
+            method: "DELETE",
+            body: JSON.stringify({ id: combo.id }),
+        });
         return request("/combos.php", {
             method: "POST",
             body: JSON.stringify(combo),
