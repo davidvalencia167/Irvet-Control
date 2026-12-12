@@ -115,7 +115,7 @@ export const api = {
 
     async updateCombo(combo: ComboCatalogo) {
         return request("/combos.php", {
-            method: "PUT",
+            method: "POST",
             body: JSON.stringify(combo),
         });
     },
