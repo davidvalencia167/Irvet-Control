@@ -28,7 +28,8 @@ export const CLIENTES = [
 export { SERVICIOS_POR_TIPO } from "./services";
 
 export const MEDIOS_PAGO = [
-  "Efectivo", "Nequi", "Bancolombia", "Daviplata", "Cruce", "Transferencia",
+  "Efectivo", "Nequi", "Bancolombia", "Daviplata", "La Vivienda",
+  "Banco Bogotá", "Banco Popular", "Cruce", "Transferencia",
 ];
 
 export const DOMICILIARIOS = ["Gissel", "Elder", "Brayan"];
