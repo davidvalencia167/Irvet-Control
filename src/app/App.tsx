@@ -30,6 +30,7 @@ import type {
   TaskCategory,
   TaskForm,
 } from "../types/tasks";
+import Exams from "../Pages/Exams/Exams";
 
 type ModuleKey =
   | "dashboard"
@@ -42,6 +43,7 @@ type ModuleKey =
   | "catalog"
   | "combos"
   | "parameters"
+  | "exams"
   | "dispatch";
 
 const Dispatch = lazy(() => import("../Pages/Dispatch/Dispatch"));
@@ -327,6 +329,7 @@ useInactivityLogout(
       { key: "manager", label: "Responsables" },
       { key: "catalog", label: "Catálogo de Servicios" },
       { key: "parameters", label: "Parámetros" },
+      { key: "exams", label: "Exámenes"},
       { key: "dispatch", label: "Centro de Despachos IA" },
     ];
 
@@ -697,6 +700,23 @@ if (authLoading) {
         onLogout={handleAuthLogout}
       >
         <Parameters />
+      </MainLayout>
+    );
+  }
+
+  if (visibleModule === "exams") {
+    return (
+      <MainLayout
+        ordenes={[]}
+        title="Exámenes"
+        showNewOrderButton={false}
+        activeModule={visibleModule}
+        onSelectModule={(moduleKey) => setActiveModule(moduleKey as ModuleKey)}
+        sidebarItems={visibleSidebarItems}
+        userName={authUser.nombre}
+        onLogout={handleAuthLogout}
+      >
+        <Exams />
       </MainLayout>
     );
   }

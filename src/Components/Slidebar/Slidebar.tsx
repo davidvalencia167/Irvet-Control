@@ -1,4 +1,4 @@
-import { Beaker, ChevronDown, CircleAlert, ClipboardList, MapPinned, ShieldUser, Stethoscope, Users } from "lucide-react";
+import { Beaker, ChevronDown, CircleAlert, ClipboardList, FlaskConical, MapPinned, ShieldUser, Stethoscope, Users } from "lucide-react";
 import { ImageWithFallback } from "../../app/components/ui/ImageWithFallback";
 import logoIrvet from "../../assets/logo_irvet.jpeg";
 
@@ -22,6 +22,7 @@ const defaultItems: SidebarItem[] = [
   { key: "veterinary", label: "Médicos Veterinarios" },
   { key: "manager", label: "Responsables" },
   { key: "parameters", label: "Parámetros" },
+  { key: "exams", label: "Exámenes"},
 ];
 
 export default function Sidebar({
@@ -37,6 +38,7 @@ export default function Sidebar({
     if (key === "manager") return ShieldUser;
     if (key === "dispatch") return MapPinned;
     if (key === "parameters") return Beaker;
+    if (key === "exams") return FlaskConical;
     return ClipboardList;
   };
 

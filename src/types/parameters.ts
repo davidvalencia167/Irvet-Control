@@ -3,9 +3,18 @@ export type ParameterStatus = "active" | "inactive";
 export type ParameterSex = "any" | "male" | "female";
 export type ParameterAlertType = "low" | "high" | "critical" | "custom";
 
+export interface Species {
+  id: string;
+  name: string;
+  observations: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ParameterSpecies {
   id: string;
   parameterId: string;
+  speciesId: string;
   name: string;
   observations: string;
   referenceText?: string;
