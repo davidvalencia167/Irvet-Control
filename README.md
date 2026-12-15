@@ -36,3 +36,9 @@ See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rule
 The dispatch center uses the existing authenticated PHP API session. Before using it, install `dispatches.php`, `courier-locations.php`, and `routes.php` in the API directory and import `dispatch-schema.sql` into the API's MySQL database. The XAMPP API copy at `C:\xampp\htdocs\irvet-api\api` is outside this Git repository, so these backend files must be deployed separately; the frontend's API base URL must point to the same API environment.
 
 Route suggestions use courier GPS updated within the last five minutes and straight-line geodesic distance. They do not include road networks, traffic, or driving-time estimates.
+
+## Exams and laboratory catalog backend setup
+
+Import `database/exams-schema.sql` into the API database before deploying `exams.php`, `exam-types.php`, and `species.php`.
+
+The API database must already contain the `parameters` table created by `parameters-schema.sql` because `exam_parameters` uses it as a foreign key.

@@ -74,17 +74,29 @@ export default function Exams() {
     const loadData = useCallback(async (showSpinner = true) => {
         if(showSpinner) setLoading(true);
         try {
-            const [examResult, typeResult, speciesResult, parameterResult] = await Promise.all([
+            const [examResult, typeResult, speciesResult, parameterResult] = await Promise.allSettled([
                 examApi.exams(),
                 examApi.examTypes(),
                 examApi.species(),
                 examApi.parameters(),
             ]);
-            setExams(examResult.exams);
-            setTestTypes(typeResult.examTypes);
-            setSpecies(speciesResult.species);
-            setParameters(parameterResult.parameters);
-            setNotice(null);
+            if (examResult.status === "fulfilled") setExams(examResult.value.exams);
+            if (typeResult.status === "fulfilled") setTestTypes(typeResult.value.examTypes);
+            if (speciesResult.status === "fulfilled") setSpecies(speciesResult.value.species);
+            if (parameterResult.status === "fulfilled") setParameters(parameterResult.value.parameters);
+
+            const failures = [examResult, typeResult, speciesResult, parameterResult]
+                .filter((result): result is PromiseRejectedResult => result.status === "rejected");
+
+            if (failures.length > 0) {
+                const firstError = failures[0].reason;
+                setNotice({
+                    kind: "error",
+                    text: `No se pudieron cargar todos los datos de Exámenes: ${getErrorMessage(firstError)}`,
+                });
+            } else {
+                setNotice(null);
+            }
         } catch (error) {
             setNotice({
                 kind: "error",
