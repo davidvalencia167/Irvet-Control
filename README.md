@@ -41,4 +41,4 @@ Route suggestions use courier GPS updated within the last five minutes and strai
 
 Import `database/exams-schema.sql` into the API database before deploying `exams.php`, `exam-types.php`, and `species.php`.
 
-The API database must already contain the `parameters` table created by `parameters-schema.sql` because `exam_parameters` uses it as a foreign key.
+The migration creates or completes the laboratory, species, parameters, and exam tables. It also adds `parameter_species.species_id` when that column is missing.
