@@ -1,7 +1,17 @@
 import type { ComboCatalogo, ServicioCatalogo } from "../constants/services";
 import type { Cliente, Medico, Orden, Responsable } from "../types";
+import type {
+    Exam,
+    ExamTestType,
+    ExamTestTypeWritePayload,
+    ExamWritePayload,
+} from "../types/exams";
 import type { DailyTask, TaskCategory, TaskForm } from "../types/tasks";
-import type { Parameter } from "../types/parameters";
+import type {
+    Parameter,
+    Species,
+    SpeciesWritePayload,
+} from "../types/parameters";
 import { getCurrentUser, setSessionMarker } from "./auth";
 
 
@@ -213,6 +223,60 @@ export const api = {
 
     async deleteParameter(id: string) {
         return request("/parameters.php", {
+            method: "DELETE",
+            body: JSON.stringify({ id }),
+        });
+    },
+
+    async examTypes() {
+        return request<{ examTypes: ExamTestType[] }>("/exam-types.php");
+    },
+
+    async saveExamType(examType: ExamTestTypeWritePayload, id?: string) {
+        return request<{ examType: ExamTestType }>("/exam-types.php", {
+            method: id ? "PUT" : "POST",
+            body: JSON.stringify({ ...examType, id }),
+        });
+    },
+
+    async deleteExamType(id: string) {
+        return request<{ message: string }>("/exam-types.php", {
+            method: "DELETE",
+            body: JSON.stringify({ id }),
+        });
+    },
+
+    async species() {
+        return request<{ species: Species[] }>("/species.php");
+    },
+
+    async saveSpecies(species: SpeciesWritePayload, id?: string) {
+        return request<{ species: Species }>("/species.php", {
+            method: id ? "PUT" : "POST",
+            body: JSON.stringify({ ...species, id }),
+        });
+    },
+
+    async deleteSpecies(id: string) {
+        return request<{ message: string }>("/species.php", {
+            method: "DELETE",
+            body: JSON.stringify({ id }),
+        });
+    },
+
+    async exams() {
+        return request<{ exams: Exam[] }>("/exams.php");
+    },
+
+    async saveExam(exam: ExamWritePayload, id?: string) {
+        return request<{ exam: Exam }>("/exams.php", {
+            method: id ? "PUT" : "POST",
+            body: JSON.stringify({ ...exam, id }),
+        });
+    },
+
+    async deleteExam(id: string) {
+        return request<{ message: string }>("/exams.php", {
             method: "DELETE",
             body: JSON.stringify({ id }),
         });

@@ -11,6 +11,8 @@ export interface Species {
   updatedAt: string;
 }
 
+export type SpeciesWritePayload = Pick<Species, "name" | "observations">;
+
 export interface ParameterSpecies {
   id: string;
   parameterId: string;
