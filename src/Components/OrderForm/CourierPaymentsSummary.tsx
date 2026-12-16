@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { CalendarDays, Wallet } from "lucide-react";
-import { currentDate } from "../../constants";
+import { currentDate, MEDIOS_PAGO } from "../../constants";
+import { calculatePetServicesTotal } from "../../constants/services";
 import type { Orden, PaymentRow } from "../../types";
 import { calculatePaymentSummary } from "../../utils/payment";
 
@@ -69,17 +70,43 @@ function examAbbreviation(description: string) {
     .join("");
 }
 
-function getOrderNumbers(order: Orden) {
-  const petOrderNumbers = (order.mascotas ?? [])
-    .map((pet) => pet.numeroOrden.trim())
-    .filter(Boolean);
-  return petOrderNumbers.length > 0 ? petOrderNumbers : order.numeroOrden ? [order.numeroOrden] : [];
+interface LabOrderRow {
+  key: string;
+  numeroOrden: string;
+  mascotas: Orden["mascotas"];
+  exams: string[];
+  suggested: number;
 }
 
-function getExams(order: Orden) {
-  const descriptions = (order.mascotas ?? []).flatMap((pet) => pet.servicios.map((service) => service.descripcion));
-  const services = descriptions.length > 0 ? descriptions : order.serviciosSeleccionados;
-  return [...new Set(services.filter(Boolean))];
+function getLabOrderRows(order: Orden): LabOrderRow[] {
+  const mascotas = order.mascotas ?? [];
+  if (mascotas.length === 0) {
+    return [{
+      key: `${order.id}:sin-mascotas`,
+      numeroOrden: order.numeroOrden.trim() || "Sin número",
+      mascotas: [],
+      exams: [...new Set((order.serviciosSeleccionados ?? []).filter(Boolean))],
+      suggested: Number(order.valorTotal || 0),
+    }];
+  }
+
+  const grouped = new Map<string, LabOrderRow>();
+  mascotas.forEach((pet) => {
+    const numeroOrden = pet.numeroOrden.trim() || order.numeroOrden.trim() || "Sin número";
+    const key = numeroOrden === "Sin número" ? `${order.id}:${pet.id}` : `${order.id}:${numeroOrden}`;
+    const row = grouped.get(key) ?? {
+      key,
+      numeroOrden,
+      mascotas: [],
+      exams: [],
+      suggested: 0,
+    };
+    row.mascotas.push(pet);
+    row.exams.push(...pet.servicios.map((service) => service.descripcion).filter(Boolean));
+    row.suggested += calculatePetServicesTotal(pet.servicios);
+    grouped.set(key, row);
+  });
+  return [...grouped.values()].map((row) => ({ ...row, exams: [...new Set(row.exams)] }));
 }
 
 function paymentMethods(payments: PaymentRow[]) {
@@ -90,9 +117,17 @@ function paymentMethods(payments: PaymentRow[]) {
   )].join(", ") || "—";
 }
 
-export default function CourierPaymentsSummary({ ordenes }: { ordenes: Orden[] }) {
+export default function CourierPaymentsSummary({
+  ordenes,
+  onRegisterPayment,
+}: {
+  ordenes: Orden[];
+  onRegisterPayment: (orderId: string, petId: string, numeroOrden: string, method: string, amount: number) => Promise<void>;
+}) {
   const [dateFilter, setDateFilter] = useState(currentDate());
   const [courierFilter, setCourierFilter] = useState("");
+  const [paymentDrafts, setPaymentDrafts] = useState<Record<string, { method: string; amount: string }>>({});
+  const [savingRow, setSavingRow] = useState("");
 
   const couriers = useMemo(
     () => [...new Set(ordenes.map((order) => order.domiciliario.trim()).filter(Boolean))]
@@ -248,34 +283,100 @@ export default function CourierPaymentsSummary({ ordenes }: { ordenes: Orden[] }
                     <th className="w-[8%] px-2 py-2 text-left text-[9px] font-bold uppercase text-[#6B7A99]">Hora</th>
                     <th className="w-[20%] px-2 py-2 text-left text-[9px] font-bold uppercase text-[#6B7A99]">Veterinaria</th>
                     <th className="w-[10%] px-1 py-2 text-left text-[9px] font-bold uppercase text-[#6B7A99]">N° orden</th>
-                    <th className="w-[30%] px-2 py-2 text-left text-[9px] font-bold uppercase text-[#6B7A99]">Exámenes</th>
+                    <th className="w-[30%] px-2 py-2 text-left text-[9px] font-bold uppercase text-[#6B7A99]">Exámenes de la orden</th>
                     <th className="w-[14%] px-1 py-2 text-left text-[9px] font-bold uppercase text-[#6B7A99]">Método de pago</th>
                     <th className="w-[9%] px-1 py-2 text-right text-[9px] font-bold uppercase text-[#6B7A99]">Valor sugerido</th>
                     <th className="w-[9%] px-1 py-2 text-right text-[9px] font-bold uppercase text-[#6B7A99]">Valor pagado</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {orders.map((order) => {
-                    const summary = calculatePaymentSummary(order.valorTotal, order.pagos ?? []);
-                    const exams = getExams(order);
-                    const orderNumbers = getOrderNumbers(order);
+                  {orders.flatMap((order) => {
+                    const labRows = getLabOrderRows(order);
+                    return labRows.map((labRow) => {
+                    const petIds = new Set(labRow.mascotas.map((pet) => pet.id));
+                    const groupPayments = (order.pagos ?? []).filter((payment) =>
+                      petIds.has(payment.mascotaId) ||
+                      (labRow.mascotas.length === 0 && !payment.mascotaId) ||
+                      (petIds.size > 0 &&
+                        labRows.length === 1 &&
+                        !payment.mascotaId),
+                    );
+                    const paidPayments = groupPayments.filter(
+                      (payment) => (payment.tipo ?? "Pago") === "Pago" && Number(payment.valor) > 0,
+                    );
+                    const rowPaid = paidPayments.reduce((total, payment) => total + Number(payment.valor), 0);
+                    const draft = paymentDrafts[labRow.key] ?? { method: "", amount: "" };
+                    const rowSaving = savingRow === labRow.key;
+                    const petId = labRow.mascotas[0]?.id ?? "";
+                    const registerPayment = async () => {
+                      const amount = Number(draft.amount);
+                      if (!draft.method || !Number.isFinite(amount) || amount <= 0) return;
+                      setSavingRow(labRow.key);
+                      try {
+                        await onRegisterPayment(order.id, petId, labRow.numeroOrden, draft.method, amount);
+                        setPaymentDrafts((current) => ({ ...current, [labRow.key]: { method: "", amount: "" } }));
+                      } catch (error) {
+                        console.error("No se pudo registrar el pago del laboratorio", error);
+                        window.alert(error instanceof Error ? error.message : "No se pudo registrar el pago.");
+                      } finally {
+                        setSavingRow("");
+                      }
+                    };
                     return (
-                      <tr key={order.id} className="border-t border-slate-100 text-[11px] hover:bg-[#F8FAFC]">
+                      <tr key={labRow.key} className="border-t border-slate-100 text-[11px] hover:bg-[#F8FAFC]">
                         <td className="whitespace-nowrap px-2 py-2 font-semibold text-[#1B2B4B]">{order.horaSolicitud || "—"}</td>
                         <td className="truncate px-2 py-2 text-[#1B2B4B]" title={order.cliente}>{order.cliente || "—"}</td>
-                        <td className="px-1 py-2 align-top font-mono text-[10px] leading-4 text-[#1B2B4B]" title={orderNumbers.join(", ") || "Sin número"}>
-                          {orderNumbers.length > 0
-                            ? orderNumbers.map((number, index) => <span key={`${number}-${index}`} className="block">{number}</span>)
-                            : "—"}
+                        <td className="px-1 py-2 align-top font-mono text-[10px] leading-4 text-[#1B2B4B]">{labRow.numeroOrden}</td>
+                        <td className="px-2 py-2 align-top text-[#1B2B4B]" title={labRow.exams.join(", ") || "Sin exámenes"}>
+                          {labRow.exams.length > 0 ? labRow.exams.map(examAbbreviation).join(", ") : "—"}
                         </td>
-                        <td className="px-2 py-2 align-top text-[#1B2B4B]" title={exams.join(", ") || "Sin exámenes"}>
-                          {exams.length > 0 ? exams.map(examAbbreviation).join(", ") : "—"}
+                        <td className="px-1 py-2 align-top">
+                          <p className="mb-1 truncate text-[9px] text-[#6B7A99]" title={paymentMethods(paidPayments)}>
+                            Registrado: {paymentMethods(paidPayments)}
+                          </p>
+                          <select
+                            aria-label={`Método de pago para orden ${labRow.numeroOrden}`}
+                            value={draft.method}
+                            onChange={(event) => setPaymentDrafts((current) => ({
+                              ...current,
+                              [labRow.key]: { ...draft, method: event.target.value },
+                            }))}
+                            disabled={rowSaving}
+                            className="w-full rounded border border-slate-200 bg-white px-1 py-1 text-[10px] text-[#1B2B4B]"
+                          >
+                            <option value="">Método...</option>
+                            {MEDIOS_PAGO.map((method) => <option key={method} value={method}>{method}</option>)}
+                          </select>
                         </td>
-                        <td className="truncate px-1 py-2 text-[10px] text-[#6B7A99]" title={paymentMethods(order.pagos ?? [])}>{paymentMethods(order.pagos ?? [])}</td>
-                        <td className="whitespace-nowrap px-1 py-2 text-right text-[10px] font-semibold text-[#1B2B4B]">{formatMoney(summary.total)}</td>
-                        <td className="whitespace-nowrap px-1 py-2 text-right text-[10px] font-semibold text-emerald-700">{formatMoney(summary.received)}</td>
+                        <td className="whitespace-nowrap px-1 py-2 text-right text-[10px] font-semibold text-[#1B2B4B]">{formatMoney(labRow.suggested)}</td>
+                        <td className="px-1 py-2 align-top text-right">
+                          <p className="whitespace-nowrap text-[10px] font-semibold text-emerald-700">{formatMoney(rowPaid)}</p>
+                          <input
+                            aria-label={`Nuevo pago para orden ${labRow.numeroOrden}`}
+                            type="number"
+                            min="1"
+                            step="1"
+                            value={draft.amount}
+                            onChange={(event) => setPaymentDrafts((current) => ({
+                              ...current,
+                              [labRow.key]: { ...draft, amount: event.target.value },
+                            }))}
+                            disabled={rowSaving}
+                            placeholder="Nuevo pago"
+                            className="mt-1 w-full min-w-16 rounded border border-slate-200 px-1 py-1 text-right text-[10px] font-normal text-[#1B2B4B]"
+                          />
+                          <button
+                            type="button"
+                            onClick={registerPayment}
+                            disabled={rowSaving || !draft.method || Number(draft.amount) <= 0}
+                            className="mt-1 rounded bg-[#2BB5C3] px-1.5 py-1 text-[9px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {rowSaving ? "Guardando..." : "Registrar"}
+                          </button>
+                        </td>
                       </tr>
                     );
+                    });
                   })}
                   {orders.length === 0 && (
                     <tr><td colSpan={7} className="px-2 py-5 text-center text-[10px] text-[#6B7A99]">Sin servicios para mostrar.</td></tr>

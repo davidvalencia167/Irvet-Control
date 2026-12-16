@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import MainLayout from "../../Layout/MainLayout";
-import type { AuditEntry, FormOrden, Orden, Responsable } from "../../types";
+import type { AuditEntry, FormOrden, Orden, PaymentRow, Responsable } from "../../types";
 import OrderForm from "../../Components/OrderForm/OrderForm";
 import {
   AuditModal,
@@ -14,6 +14,7 @@ import type { DailyTask } from "../../types/tasks";
 import { api } from "../../api/resources";
 import { calculatePaymentSummary } from "../../utils/payment";
 import { findInvoiceConflicts, getOrCreateInvoiceNumber, reassignInvoiceNumber } from "../../utils/facturas";
+import { currentDate, MEDIOS_PAGO } from "../../constants";
 
 interface ServicesProps {
   activeModule?: string;
@@ -149,6 +150,7 @@ export default function Services({
   const [formKey, setFormKey] = useState(0);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+  const paymentSavingOrdersRef = useRef(new Set<string>());
   const invoiceOrdersRef = useRef<Orden[]>(ordenes);
   const pendingOrdersRef = useRef(new Map<string, Orden>());
   const invoiceConflicts = findInvoiceConflicts(ordenes);
@@ -286,6 +288,7 @@ export default function Services({
       estadoOrden: "Pendiente de recepción",
       auditoria: [],
     };
+
     pendingOrdersRef.current.set(newOrder.id, newOrder);
     invoiceOrdersRef.current = [newOrder, ...invoiceOrdersRef.current];
     try {
@@ -307,6 +310,73 @@ export default function Services({
     } finally {
       savingRef.current = false;
       setSaving(false);
+    }
+  };
+
+  const registerLabPayment = async (
+    orderId: string,
+    petId: string,
+    numeroOrden: string,
+    method: string,
+    amount: number,
+  ) => {
+    if (!Number.isFinite(amount) || amount <= 0 || !MEDIOS_PAGO.includes(method)) {
+      throw new Error("Indique un método de pago y un valor mayor que cero.");
+    }
+    if (paymentSavingOrdersRef.current.has(orderId)) {
+      throw new Error("Ya se está guardando un pago para esta orden. Intente de nuevo en un momento.");
+    }
+    paymentSavingOrdersRef.current.add(orderId);
+    try {
+      const original = ordenes.find((order) => order.id === orderId);
+      if (!original) throw new Error("No se encontró la orden para registrar el pago.");
+      if (petId && !original.mascotas.some((pet) => pet.id === petId)) {
+        throw new Error("La mascota asociada al número de orden ya no existe.");
+      }
+
+      const now = new Date();
+      const payment: PaymentRow = {
+        id: crypto.randomUUID(),
+        tipo: "Pago",
+        medio: method,
+        valor: String(amount),
+        fecha: currentDate(),
+        mascotaId: petId,
+        concepto: `Pago de laboratorio · Orden ${numeroOrden}`,
+      };
+      const pagos = [...(original.pagos ?? []), payment];
+      const before = calculatePaymentSummary(original.valorTotal, original.pagos ?? []);
+      const after = calculatePaymentSummary(original.valorTotal, pagos);
+      if (after.covered > after.total) {
+        throw new Error("El valor del pago supera el saldo pendiente de la orden.");
+      }
+      const updated: Orden = {
+        ...original,
+        pagos,
+        estadoPago: after.status,
+        auditoria: [
+          ...original.auditoria,
+          {
+            usuario: original.responsable,
+            fecha: currentDate(),
+            hora: now.toTimeString().slice(0, 5),
+            campo: "Pago desde consolidado de laboratorio",
+            valorAnterior: `${before.received}`,
+            valorNuevo: `${after.received}`,
+            motivo: `Pago de ${amount} por ${method} para orden ${numeroOrden}`,
+          },
+        ],
+      };
+
+      const result = await api.updateOrder(updated);
+      invoiceOrdersRef.current = invoiceOrdersRef.current.map((order) =>
+        order.id === orderId ? result.order : order,
+      );
+      onOrdenesChange((previous) =>
+        previous.map((order) => order.id === orderId ? result.order : order),
+      );
+    } finally {
+      paymentSavingOrdersRef.current.delete(orderId);
     }
   };
 
@@ -416,6 +486,7 @@ export default function Services({
             errors={errors}
             catalogo={catalogo}
             onSave={handleSave}
+            onRegisterPayment={registerLabPayment}
             onClear={handleNewOrder}
             onCancelEdit={handleNewOrder}
           />
