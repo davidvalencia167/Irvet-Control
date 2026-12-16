@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CourierExpense, FormOrden, Orden, PaymentRow, PetEntry, Responsable } from "../../types";
 import { AlertCircle, ChevronDown, ChevronUp, Clock, Plus, RefreshCw, Save, Trash2, X } from "lucide-react";
-import { CLIENTES, DOMICILIARIOS, EMPTY_FORM, IC, MEDIOS_PAGO, newCourierExpense, newPaymentRow, newPet, RESPONSABLES } from "../../constants";
+import { CLIENTES, DOMICILIARIOS, EMPTY_FORM, IC, MEDIOS_PAGO, newPet, RESPONSABLES } from "../../constants";
 import { BREEDS_BY_SPECIES, SPECIES } from "../../constants/breeds";
 import { calculatePetServicesTotal, type ServicioCatalogo } from "../../constants/services";
 import { calculatePaymentSummary } from "../../utils/payment";
@@ -195,12 +195,6 @@ function PaymentBlock({
   domiciliario,
   responsable,
   gastos,
-  onAddRow,
-  onUpdateRow,
-  onRemoveRow,
-  onAddExpense,
-  onUpdateExpense,
-  onRemoveExpense,
 }: {
   pagos: PaymentRow[];
   mascotas: PetEntry[];
@@ -211,16 +205,6 @@ function PaymentBlock({
   domiciliario: string;
   responsable: string;
   gastos: CourierExpense[];
-  onAddRow: () => void;
-  onUpdateRow: (
-    id: string,
-    key: keyof PaymentRow,
-    val: string
-  ) => void;
-  onRemoveRow: (id: string) => void;
-  onAddExpense: () => void;
-  onUpdateExpense: (id: string, key: keyof CourierExpense, value: string | boolean) => void;
-  onRemoveExpense: (id: string) => void;
 }) {
   const summary = calculatePaymentSummary(valorTotal, pagos, gastos);
   const formatMoney = (value: number) => `$${value.toLocaleString("es-CO")}`;
@@ -290,193 +274,26 @@ function PaymentBlock({
         </div>
       </div>
 
-      <div>
-        <div className="flex items-center justify-between mb-3">
-          <Label text="Métodos de pago y beneficios" />
-
-          <button
-            type="button"
-            onClick={onAddRow}
-            className="flex items-center gap-1.5 text-[12px] font-bold text-[#2BB5C3]"
-          >
-            <Plus size={14} />
-            Agregar movimiento
-          </button>
-        </div>
-
-        <div className="space-y-3">
-          {pagos.map((row, index) => {
-            const mascota = mascotas.find(
-              (pet) => pet.id === row.mascotaId
-            );
-
-            const examenes =
-              mascota?.servicios
-                .map(
-                  (service) =>
-                    `${service.descripcion} ($${service.precio.toLocaleString("es-CO")})`
-                )
-                .join(", ") || "Sin exámenes";
-            const valorServiciosMascota = mascota
-              ? calculatePetServicesTotal(mascota.servicios)
-              : 0;
-            const pagadoMascota = mascota
-              ? pagos
-                  .filter(
-                    (payment) =>
-                      payment.mascotaId === mascota.id &&
-                      (payment.tipo ?? "Pago") === "Pago"
-                  )
-                  .reduce((sum, payment) => sum + Number(payment.valor || 0), 0)
-              : 0;
-            const cubiertoMascota = mascota
-              ? calculatePaymentSummary(
-                  valorServiciosMascota,
-                  pagos.filter((payment) => payment.mascotaId === mascota.id),
-                ).covered
-              : 0;
-            const saldoMascota = Math.max(
-              0,
-              valorServiciosMascota - cubiertoMascota
-            );
-
-            const tipo = row.tipo ?? "Pago";
-
-            return (
-              <div
-                key={row.id}
-                className="rounded-xl border border-[rgba(27,43,75,0.08)] p-3 space-y-2"
-              >
-                <div className="grid grid-cols-[24px_minmax(150px,0.8fr)_minmax(220px,1.5fr)_128px_34px] items-center gap-2">
-                  <div className="w-6 h-6 rounded-full bg-[#F4F7FA] flex items-center justify-center text-[10px] font-bold text-[#6B7A99]">
-                    {index + 1}
-                  </div>
-
-                  <select
-                    value={tipo}
-                    onChange={(e) => {
-                      const nextType = e.target.value;
-                      onUpdateRow(row.id, "tipo", nextType);
-                      if (nextType === "Pendiente") {
-                        onUpdateRow(row.id, "valor", String(summary.pending));
-                      } else if (nextType === "Promoción" || nextType === "Obsequio") {
-                        onUpdateRow(row.id, "valor", "0");
-                        onUpdateRow(row.id, "medio", "");
-                      }
-                    }}
-                    className={`${IC} w-full! h-10`}
-                  >
-                    <option value="Pago">Pago recibido</option>
-                    <option value="Promoción">Promoción</option>
-                    <option value="Obsequio">Obsequio / Gratis</option>
-                    <option value="Descuento">Descuento</option>
-                    <option value="Pendiente">Pendiente (calculado)</option>
-                  </select>
-
-                  {tipo === "Pago" && (
-                    <select
-                      value={row.medio}
-                      onChange={(e) =>
-                        onUpdateRow(row.id, "medio", e.target.value)
-                      }
-                      className={`${IC} w-full! h-10 min-w-0`}
-                    >
-                      <option value="">Método de pago...</option>
-                      {MEDIOS_PAGO.map((medio) => (
-                        <option key={medio} value={medio}>
-                          {medio}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-
-                  <div>
-                    <label className="block text-[10px] font-bold text-[#6B7A99] mb-1 uppercase">
-                      {tipo === "Descuento" ? "Valor del descuento" : tipo === "Pendiente" ? "Saldo pendiente" : tipo === "Promoción" || tipo === "Obsequio" ? "Valor bloqueado" : "Valor"}
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={tipo === "Pendiente" ? String(summary.pending) : row.valor}
-                      onChange={(e) =>
-                        onUpdateRow(row.id, "valor", e.target.value)
-                      }
-                      placeholder="$0"
-                      disabled={tipo === "Pendiente" || tipo === "Promoción" || tipo === "Obsequio"}
-                      className={`${IC} w-full! h-10 disabled:cursor-not-allowed disabled:opacity-70`}
-                    />
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => onRemoveRow(row.id)}
-                    className="w-8 h-8 rounded-lg bg-rose-50 text-rose-400 flex items-center justify-center"
-                  >
-                    <Trash2 size={13} />
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-[minmax(220px,0.8fr)_minmax(220px,1.2fr)] items-center gap-3">
-                  <select
-                    value={row.mascotaId}
-                    onChange={(e) =>
-                      onUpdateRow(row.id, "mascotaId", e.target.value)
-                    }
-                    className={`${IC} w-full! h-10`}
-                  >
-                    <option value="">Asociar a mascota...</option>
-                    {mascotas.map((pet) => (
-                      <option key={pet.id} value={pet.id}>
-                        {pet.nombre || "Sin nombre"} · Orden{" "}
-                        {pet.numeroOrden || "Sin número"}
-                      </option>
-                    ))}
-                  </select>
-
-                  <input
-                    value={row.concepto}
-                    onChange={(e) =>
-                      onUpdateRow(row.id, "concepto", e.target.value)
-                    }
-                    placeholder={
-                      tipo === "Obsequio"
-                        ? "Ej: Susi gratis"
-                        : "Concepto del movimiento"
-                    }
-                    className={`${IC} w-full! h-10 min-w-0`}
-                  />
-                </div>
-
-                {mascota && (
-                  <div className="rounded-lg bg-[#F8FAFC] px-3 py-2 text-[11px] text-[#6B7A99] space-y-1">
-                    <strong>{mascota.nombre}</strong> · Orden{" "}
-                    {mascota.numeroOrden || "Sin número"} · Exámenes:{" "}
-                    {examenes}
-                    <div className="flex flex-wrap gap-x-4 gap-y-1 font-semibold">
-                      <span>
-                        Valor de servicios: ${valorServiciosMascota.toLocaleString("es-CO")}
-                      </span>
-                      <span className="text-emerald-700">
-                        Dinero pagado: ${pagadoMascota.toLocaleString("es-CO")}
-                      </span>
-                      {cubiertoMascota > pagadoMascota && (
-                        <span className="text-blue-700">
-                          Beneficios / descuento: $
-                          {(cubiertoMascota - pagadoMascota).toLocaleString("es-CO")}
-                        </span>
-                      )}
-                      <span className={saldoMascota > 0 ? "text-amber-700" : "text-emerald-700"}>
-                        {saldoMascota > 0 ? "Saldo pendiente" : "Saldo cubierto"}: $
-                        {saldoMascota.toLocaleString("es-CO")}
-                      </span>
-                    </div>
-                  </div>
-                )}
+      <section className="space-y-2">
+        {pagos.length === 0 ? (
+          <p className="text-[11px] text-[#6B7A99]">No hay movimientos registrados.</p>
+        ) : pagos.map((payment) => {
+          const pet = mascotas.find((item) => item.id === payment.mascotaId);
+          const type = payment.tipo ?? "Pago";
+          return (
+            <div key={payment.id} className="flex items-start justify-between gap-3 rounded-lg border border-slate-100 px-3 py-2 text-[11px]">
+              <div className="min-w-0">
+                <p className="font-semibold text-[#1B2B4B]">
+                  {type}{type === "Pago" && payment.medio ? ` · ${payment.medio}` : ""}
+                  {pet ? ` · ${pet.nombre || "Sin nombre"}` : ""}
+                </p>
+                <p className="truncate text-[#6B7A99]">{payment.concepto || "Sin concepto"}</p>
               </div>
-            );
-          })}
-        </div>
-      </div>
+              <span className="whitespace-nowrap font-semibold text-[#1B2B4B]">{formatMoney(Number(payment.valor || 0))}</span>
+            </div>
+          );
+        })}
+      </section>
 
       <section className="rounded-2xl border border-[#2BB5C3]/20 bg-[#F8FAFC] p-4 space-y-3">
         <div className="flex items-start justify-between gap-3">
@@ -520,18 +337,16 @@ function PaymentBlock({
             <p className="text-[12px] font-extrabold text-rose-800">GASTOS DEL DOMICILIARIO</p>
             <p className="text-[10px] text-rose-600">No alteran el valor de la factura ni el saldo del cliente.</p>
           </div>
-          <button type="button" onClick={onAddExpense} className="text-[12px] font-bold text-rose-600">Agregar gasto</button>
         </div>
         {gastos.length === 0 && <p className="text-[11px] text-[#6B7A99]">No hay gastos registrados.</p>}
         {gastos.map((expense) => (
-          <div key={expense.id} className="grid grid-cols-1 sm:grid-cols-[110px_1fr_130px_1fr_auto] gap-2 items-end">
-            <div><Label text="Fecha"/><input type="date" value={expense.fecha} onChange={(e) => onUpdateExpense(expense.id, "fecha", e.target.value)} className={IC}/></div>
-            <div><Label text="Concepto"/><input value={expense.concepto} onChange={(e) => onUpdateExpense(expense.id, "concepto", e.target.value)} placeholder="Ej: Café" className={IC}/></div>
-            <div><Label text="Valor"/><input type="number" min="0" value={expense.valor} onChange={(e) => onUpdateExpense(expense.id, "valor", e.target.value)} className={IC}/></div>
-            <div><Label text="Responsable"/><input value={expense.responsable} onChange={(e) => onUpdateExpense(expense.id, "responsable", e.target.value)} className={IC}/></div>
-            <button type="button" onClick={() => onRemoveExpense(expense.id)} className="h-9 w-9 rounded-lg bg-rose-50 text-rose-500 flex items-center justify-center"><Trash2 size={13}/></button>
-            <label className="sm:col-span-4 flex items-center gap-2 text-[11px] text-[#6B7A99]"><input type="checkbox" checked={expense.autorizado} onChange={(e) => onUpdateExpense(expense.id, "autorizado", e.target.checked)} /> Gasto autorizado</label>
-            <input value={expense.observaciones} onChange={(e) => onUpdateExpense(expense.id, "observaciones", e.target.value)} placeholder="Observación" className={`${IC} sm:col-span-5`}/>
+          <div key={expense.id} className="flex flex-wrap items-start justify-between gap-2 border-t border-rose-100 pt-2 text-[11px]">
+            <div>
+              <p className="font-semibold text-[#1B2B4B]">{expense.concepto || "Sin concepto"} · {expense.fecha || "Sin fecha"}</p>
+              <p className="text-[#6B7A99]">{expense.responsable || "Sin responsable"} · {expense.autorizado ? "Autorizado" : "Pendiente de autorización"}</p>
+              {expense.observaciones && <p className="text-[#6B7A99]">{expense.observaciones}</p>}
+            </div>
+            <span className="whitespace-nowrap font-semibold text-rose-600">{formatMoney(Number(expense.valor || 0))}</span>
           </div>
         ))}
       </section>
@@ -598,15 +413,6 @@ export default function OrderForm({ editingId, initialForm, initialTab = "genera
     mascotas: f.mascotas.filter(p => p.id !== id),
     pagos: f.pagos.filter(p => p.mascotaId !== id),
   }));
-  const addPay = () => setForm((form) => ({
-    ...form,
-    pagos: [...form.pagos, { ...newPaymentRow(), cliente: form.cliente, domiciliario: form.domiciliario, responsable: form.responsable }],
-  }));
-  const updatePay = (id:string,key:keyof PaymentRow,val:string) => setForm(f => ({...f,pagos:f.pagos.map(p=>p.id===id?{...p,[key]:val}:p)}));
-  const removePay = (id:string) => setForm(f => ({...f,pagos:f.pagos.filter(p=>p.id!==id)}));
-  const addExpense = () => setForm(f => ({ ...f, gastosDomiciliario: [...(f.gastosDomiciliario ?? []), newCourierExpense(f.domiciliario, editingId ?? "")] }));
-  const updateExpense = (id: string, key: keyof CourierExpense, value: string | boolean) => setForm(f => ({ ...f, gastosDomiciliario: (f.gastosDomiciliario ?? []).map(expense => expense.id === id ? { ...expense, [key]: value } : expense) }));
-  const removeExpense = (id: string) => setForm(f => ({ ...f, gastosDomiciliario: (f.gastosDomiciliario ?? []).filter(expense => expense.id !== id) }));
   const clear = () => { setForm(EMPTY_FORM()); setFocusPetId(null); setActiveTab("general"); onClear(); };
 
   const tabHasError = (id:string) => id === "general" ? Boolean(errors.cliente) : id === "mascotas" ? Boolean(errors.mascotas || errors.servicios) : id === "pago" ? Boolean(errors.pagos) : false;
@@ -630,7 +436,7 @@ export default function OrderForm({ editingId, initialForm, initialTab = "genera
 
       {activeTab === "mascotas" && <div className="space-y-4">{!completing && <div className="rounded-xl bg-[#F8FAFC] p-4 text-[12px] text-[#6B7A99] border border-[rgba(27,43,75,0.06)]">Primero guarda la solicitud general. Cuando llegue el domiciliario, abre la solicitud desde el historial y pulsa <b>Completar</b> para registrar las mascotas y sus exámenes.</div>}{completing && <><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-[13px] text-[#6B7A99]"><span className="font-bold text-[#1B2B4B]">{form.mascotas.length}</span> mascota{form.mascotas.length!==1?"s":""} en esta orden</p><p className="text-[10px] text-[#6B7A99]">Veterinaria: <span className="font-semibold text-[#1B2B4B]">{form.cliente || "Sin seleccionar"}</span></p><p className="text-[10px] text-[#6B7A99]">Una orden puede contener varias mascotas y varios servicios por mascota.</p></div><div className="flex flex-wrap items-center gap-2"><button type="button" onClick={addPet} className="flex items-center gap-2 text-white text-[13px] font-bold px-4 py-2 rounded-xl" style={{background:"#2BB5C3"}}><Plus size={15}/>Agregar mascota</button><button type="button" disabled={saving} onClick={() => save(false)} className="flex items-center gap-2 text-white text-[13px] font-bold px-4 py-2 rounded-xl disabled:cursor-not-allowed disabled:opacity-60" style={{background:"#1B2B4B"}}><Save size={15}/>{saving ? "Guardando..." : "Guardar avances"}</button></div></div>{(errors.mascotas || errors.servicios) && <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-[12px] text-rose-700"><AlertCircle size={14} className="mt-0.5 shrink-0"/><div><p className="font-bold">Complete los datos antes de finalizar</p>{errors.mascotas && <p>{errors.mascotas}</p>}{errors.servicios && <p>{errors.servicios}</p>}</div></div>}{form.mascotas.length===0&&<div className="border border-dashed rounded-xl p-8 text-center text-[12px] text-[#6B7A99]">Aún no se han registrado mascotas.</div>}{form.mascotas.map((pet,i)=><PetCard key={pet.id} pet={pet} index={i} catalogo={catalogo} medico={{ nombre: form.nombreMedico, matricula: form.matriculaMedico }} onChange={updatePet} onMedicoChange={patch => setForm(f => ({ ...f, ...patch }))} onRemove={removePet} canRemove={form.mascotas.length>1} shouldAutoFocus={pet.id === focusPetId}/>)}</>}{renderActions(!completing)}</div>}
 
-      {activeTab === "pago" && <div className="space-y-4"><CourierPaymentsSummary ordenes={ordenes} />{!completing ? <div className="rounded-xl bg-[#F8FAFC] p-4 text-[12px] text-[#6B7A99]">El pago de esta orden se registra en la segunda etapa, cuando el domiciliario haya llegado y se conozcan los servicios reales.</div> : <PaymentBlock pagos={form.pagos} mascotas={form.mascotas} valorTotal={form.valorTotal} cliente={form.cliente} fecha={form.fecha} factura={factura} domiciliario={form.domiciliario} responsable={form.responsable} gastos={form.gastosDomiciliario ?? []} onAddRow={addPay} onUpdateRow={updatePay} onRemoveRow={removePay} onAddExpense={addExpense} onUpdateExpense={updateExpense} onRemoveExpense={removeExpense} />}{completing && paymentStatus === "Pagado" && <button type="button" disabled={saving} onClick={() => save(true)} className="flex items-center gap-2 text-white text-[13px] font-bold px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-60"><Save size={15}/>Finalizar orden</button>}{renderActions()}</div>}
+      {activeTab === "pago" && <div className="space-y-4"><CourierPaymentsSummary ordenes={ordenes} />{!completing ? <div className="rounded-xl bg-[#F8FAFC] p-4 text-[12px] text-[#6B7A99]">El pago de esta orden se registra en la segunda etapa, cuando el domiciliario haya llegado y se conozcan los servicios reales.</div> : <PaymentBlock pagos={form.pagos} mascotas={form.mascotas} valorTotal={form.valorTotal} cliente={form.cliente} fecha={form.fecha} factura={factura} domiciliario={form.domiciliario} responsable={form.responsable} gastos={form.gastosDomiciliario ?? []} />}{completing && paymentStatus === "Pagado" && <button type="button" disabled={saving} onClick={() => save(true)} className="flex items-center gap-2 text-white text-[13px] font-bold px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-60"><Save size={15}/>Finalizar orden</button>}{renderActions()}</div>}
 
       {activeTab === "observaciones" && <div className="space-y-4"><div><Label text="Observaciones / Notas"/><textarea value={form.observaciones} onChange={e=>upd("observaciones",e.target.value)} placeholder="Notas adicionales, indicaciones especiales, condiciones de la muestra..." rows={5} className={`${IC} resize-none`}/></div>{completing && <div className="bg-[#F8FAFC] rounded-xl p-4 border border-[rgba(27,43,75,0.06)] space-y-2"><p className="text-[11px] font-bold text-[#1B2B4B] uppercase tracking-widest mb-3">Resumen de la orden</p>{[["Cliente",form.cliente||"—"],["Estado",form.estadoOrden],["Mascotas",String(form.mascotas.length)],["Servicios",String(form.mascotas.reduce((n,p)=>n+p.servicios.length,0))],["Domiciliario",form.domiciliario||"Sin domicilio"],["Valor total",form.valorTotal?`$${Number(form.valorTotal).toLocaleString("es-CO")}`:"—"],["Estado de pago",form.estadoPago]].map(([k,v])=><div key={k} className="flex justify-between text-[12px]"><span className="font-bold text-[#6B7A99]">{k}</span><span className="text-[#1B2B4B]">{v}</span></div>)}</div>}{renderActions()}</div>}
     </div>

@@ -69,10 +69,11 @@ function examAbbreviation(description: string) {
     .join("");
 }
 
-function getOrderNumber(order: Orden) {
-  return order.numeroOrden || [...new Set(
-    (order.mascotas ?? []).map((pet) => pet.numeroOrden.trim()).filter(Boolean),
-  )].join(", ") || "—";
+function getOrderNumbers(order: Orden) {
+  const petOrderNumbers = (order.mascotas ?? [])
+    .map((pet) => pet.numeroOrden.trim())
+    .filter(Boolean);
+  return petOrderNumbers.length > 0 ? petOrderNumbers : order.numeroOrden ? [order.numeroOrden] : [];
 }
 
 function getExams(order: Orden) {
@@ -246,28 +247,33 @@ export default function CourierPaymentsSummary({ ordenes }: { ordenes: Orden[] }
                   <tr>
                     <th className="w-[8%] px-2 py-2 text-left text-[9px] font-bold uppercase text-[#6B7A99]">Hora</th>
                     <th className="w-[20%] px-2 py-2 text-left text-[9px] font-bold uppercase text-[#6B7A99]">Veterinaria</th>
-                    <th className="w-[12%] px-2 py-2 text-left text-[9px] font-bold uppercase text-[#6B7A99]">N° orden</th>
-                    <th className="w-[22%] px-2 py-2 text-left text-[9px] font-bold uppercase text-[#6B7A99]">Exámenes</th>
-                    <th className="w-[16%] px-2 py-2 text-left text-[9px] font-bold uppercase text-[#6B7A99]">Método de pago</th>
-                    <th className="w-[11%] px-2 py-2 text-right text-[9px] font-bold uppercase text-[#6B7A99]">Valor sugerido</th>
-                    <th className="w-[11%] px-2 py-2 text-right text-[9px] font-bold uppercase text-[#6B7A99]">Valor pagado</th>
+                    <th className="w-[10%] px-1 py-2 text-left text-[9px] font-bold uppercase text-[#6B7A99]">N° orden</th>
+                    <th className="w-[30%] px-2 py-2 text-left text-[9px] font-bold uppercase text-[#6B7A99]">Exámenes</th>
+                    <th className="w-[14%] px-1 py-2 text-left text-[9px] font-bold uppercase text-[#6B7A99]">Método de pago</th>
+                    <th className="w-[9%] px-1 py-2 text-right text-[9px] font-bold uppercase text-[#6B7A99]">Valor sugerido</th>
+                    <th className="w-[9%] px-1 py-2 text-right text-[9px] font-bold uppercase text-[#6B7A99]">Valor pagado</th>
                   </tr>
                 </thead>
                 <tbody>
                   {orders.map((order) => {
                     const summary = calculatePaymentSummary(order.valorTotal, order.pagos ?? []);
                     const exams = getExams(order);
+                    const orderNumbers = getOrderNumbers(order);
                     return (
                       <tr key={order.id} className="border-t border-slate-100 text-[11px] hover:bg-[#F8FAFC]">
                         <td className="whitespace-nowrap px-2 py-2 font-semibold text-[#1B2B4B]">{order.horaSolicitud || "—"}</td>
                         <td className="truncate px-2 py-2 text-[#1B2B4B]" title={order.cliente}>{order.cliente || "—"}</td>
-                        <td className="truncate px-2 py-2 text-[#1B2B4B]" title={getOrderNumber(order)}>{getOrderNumber(order)}</td>
-                        <td className="px-2 py-2 text-[#1B2B4B]" title={exams.join(", ") || "Sin exámenes"}>
+                        <td className="px-1 py-2 align-top font-mono text-[10px] leading-4 text-[#1B2B4B]" title={orderNumbers.join(", ") || "Sin número"}>
+                          {orderNumbers.length > 0
+                            ? orderNumbers.map((number, index) => <span key={`${number}-${index}`} className="block">{number}</span>)
+                            : "—"}
+                        </td>
+                        <td className="px-2 py-2 align-top text-[#1B2B4B]" title={exams.join(", ") || "Sin exámenes"}>
                           {exams.length > 0 ? exams.map(examAbbreviation).join(", ") : "—"}
                         </td>
-                        <td className="truncate px-2 py-2 text-[#6B7A99]" title={paymentMethods(order.pagos ?? [])}>{paymentMethods(order.pagos ?? [])}</td>
-                        <td className="px-2 py-2 text-right font-semibold text-[#1B2B4B]">{formatMoney(summary.total)}</td>
-                        <td className="px-2 py-2 text-right font-semibold text-emerald-700">{formatMoney(summary.received)}</td>
+                        <td className="truncate px-1 py-2 text-[10px] text-[#6B7A99]" title={paymentMethods(order.pagos ?? [])}>{paymentMethods(order.pagos ?? [])}</td>
+                        <td className="whitespace-nowrap px-1 py-2 text-right text-[10px] font-semibold text-[#1B2B4B]">{formatMoney(summary.total)}</td>
+                        <td className="whitespace-nowrap px-1 py-2 text-right text-[10px] font-semibold text-emerald-700">{formatMoney(summary.received)}</td>
                       </tr>
                     );
                   })}
