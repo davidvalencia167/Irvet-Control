@@ -31,6 +31,7 @@ import type {
   TaskForm,
 } from "../types/tasks";
 import Exams from "../Pages/Exams/Exams";
+import Breeds from "../Pages/Breeds/Breeds";
 
 type ModuleKey =
   | "dashboard"
@@ -44,6 +45,7 @@ type ModuleKey =
   | "combos"
   | "parameters"
   | "exams"
+  | "breeds"
   | "dispatch";
 
 const Dispatch = lazy(() => import("../Pages/Dispatch/Dispatch"));
@@ -330,6 +332,7 @@ useInactivityLogout(
       { key: "catalog", label: "Catálogo de Servicios" },
       { key: "parameters", label: "Parámetros" },
       { key: "exams", label: "Exámenes"},
+      { key: "breeds", label: "Razas"},
       { key: "dispatch", label: "Centro de Despachos IA" },
     ];
 
@@ -686,6 +689,25 @@ if (authLoading) {
       </MainLayout>
     );
   }
+
+  if (visibleModule === "breeds") {
+  return (
+    <MainLayout
+      ordenes={[]}
+      title="Razas"
+      showNewOrderButton={false}
+      activeModule={visibleModule}
+      onSelectModule={(moduleKey) =>
+        setActiveModule(moduleKey as ModuleKey)
+      }
+      sidebarItems={visibleSidebarItems}
+      userName={authUser.nombre}
+      onLogout={handleAuthLogout}
+    >
+      <Breeds />
+    </MainLayout>
+  );
+}
 
   if (visibleModule === "parameters") {
     return (

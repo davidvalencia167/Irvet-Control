@@ -1,4 +1,4 @@
-import { Beaker, ChevronDown, CircleAlert, ClipboardList, FlaskConical, MapPinned, ShieldUser, Stethoscope, Users } from "lucide-react";
+import { Beaker, ChevronDown, CircleAlert, ClipboardList, FlaskConical, Leaf, MapPinned, ShieldUser, Stethoscope, Users } from "lucide-react";
 import { ImageWithFallback } from "../../app/components/ui/ImageWithFallback";
 import logoIrvet from "../../assets/logo_irvet.jpeg";
 
@@ -23,6 +23,7 @@ const defaultItems: SidebarItem[] = [
   { key: "manager", label: "Responsables" },
   { key: "parameters", label: "Parámetros" },
   { key: "exams", label: "Exámenes"},
+  { key: "breeds", label: "Razas"},
 ];
 
 export default function Sidebar({
@@ -39,6 +40,7 @@ export default function Sidebar({
     if (key === "dispatch") return MapPinned;
     if (key === "parameters") return Beaker;
     if (key === "exams") return FlaskConical;
+    if (key === "breeds") return Leaf;
     return ClipboardList;
   };
 
