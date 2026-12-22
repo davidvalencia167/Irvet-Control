@@ -24,6 +24,7 @@ import type {
   ParameterReference,
   ParameterSex,
   ParameterSpecies,
+  Species,
 } from "../../types/parameters";
 
 type ParameterTab = "species" | "references" | "alerts";
@@ -31,7 +32,6 @@ type Notice = { type: "success" | "error"; message: string };
 
 const DEMO_STORAGE_KEY = "irvet.parameters.demo.v1";
 const PAGE_SIZE = 8;
-const SPECIES_CATALOG = ["Canino", "Felino", "Bovino", "Equino", "Porcino", "Aviar"];
 
 const inputClass =
   "w-full rounded-xl border border-[rgba(27,43,75,0.12)] bg-[#F7F9FC] px-3 py-2.5 text-sm text-[#1B2B4B] outline-none transition focus:border-[#2BB5C3] focus:ring-2 focus:ring-[#2BB5C3]/15";
@@ -111,6 +111,7 @@ function createId() {
 
 export default function Parameters() {
   const [parameters, setParameters] = useState<Parameter[]>([]);
+  const [speciesCatalog, setSpeciesCatalog] = useState<Species[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [isDemo, setIsDemo] = useState(false);
@@ -127,37 +128,52 @@ export default function Parameters() {
     const load = async () => {
       setLoading(true);
       try {
-        const result = await api.parameters();
-        if (!active) return;
-        setParameters(result.parameters);
-        setIsDemo(false);
-      } catch (error) {
-        const isMissingEndpoint =
-          error instanceof Error && error.message.includes("(HTTP 404)");
+        const [parameterResult, speciesResult] = await Promise.allSettled([
+          api.parameters(),
+          api.species(),
+        ]);
         if (!active) return;
 
-        if (isMissingEndpoint) {
-          setIsDemo(true);
-          try {
-            const stored = window.localStorage.getItem(DEMO_STORAGE_KEY);
-            if (stored) {
-              const parsed: unknown = JSON.parse(stored);
-              if (!isParameterList(parsed)) {
-                throw new Error("Los datos locales de demostración tienen un formato inválido.");
-              }
-              setParameters(parsed);
-            }
-          } catch (storageError) {
-            setNotice({
-              type: "error",
-              message: `No se pudieron leer los datos de demostración: ${getErrorMessage(storageError)}`,
-            });
-          }
+        if (speciesResult.status === "fulfilled") {
+          setSpeciesCatalog(speciesResult.value.species);
         } else {
           setNotice({
             type: "error",
-            message: `No se pudieron cargar los parámetros: ${getErrorMessage(error)}`,
+            message: `No se pudo cargar el catálogo global de especies: ${getErrorMessage(speciesResult.reason)}`,
           });
+        }
+
+        if (parameterResult.status === "fulfilled") {
+          setParameters(parameterResult.value.parameters);
+          setIsDemo(false);
+        } else {
+          const error = parameterResult.reason;
+          const isMissingEndpoint =
+            error instanceof Error && error.message.includes("(HTTP 404)");
+
+          if (isMissingEndpoint) {
+            setIsDemo(true);
+            try {
+              const stored = window.localStorage.getItem(DEMO_STORAGE_KEY);
+              if (stored) {
+                const parsed: unknown = JSON.parse(stored);
+                if (!isParameterList(parsed)) {
+                  throw new Error("Los datos locales de demostración tienen un formato inválido.");
+                }
+                setParameters(parsed);
+              }
+            } catch (storageError) {
+              setNotice({
+                type: "error",
+                message: `No se pudieron leer los datos de demostración: ${getErrorMessage(storageError)}`,
+              });
+            }
+          } else {
+            setNotice({
+              type: "error",
+              message: `No se pudieron cargar los parámetros: ${getErrorMessage(error)}`,
+            });
+          }
         }
       } finally {
         if (active) setLoading(false);
@@ -211,6 +227,30 @@ export default function Parameters() {
 
   const openNewParameter = () => setEditingParameter(createEmptyParameter());
 
+  const createGlobalSpecies = async (name: string, observations: string) => {
+    const existing = speciesCatalog.find(
+      (item) => item.name.trim().toLocaleLowerCase("es") === name.trim().toLocaleLowerCase("es"),
+    );
+    if (existing) return existing;
+
+    if (isDemo) {
+      const now = new Date().toISOString();
+      const species: Species = {
+        id: createId(),
+        name,
+        observations,
+        createdAt: now,
+        updatedAt: now,
+      };
+      setSpeciesCatalog((current) => [...current, species]);
+      return species;
+    }
+
+    const result = await api.saveSpecies({ name, observations });
+    setSpeciesCatalog((current) => [...current, result.species]);
+    return result.species;
+  };
+
   const saveParameter = async (draft: Parameter) => {
     const normalizedName = draft.name.trim().toLocaleLowerCase("es");
     if (
@@ -223,7 +263,15 @@ export default function Parameters() {
       throw new Error("Ya existe un parámetro con ese nombre.");
     }
 
-    if (draft.references.some((reference) => !draft.species.some((item) => item.id === reference.speciesId))) {
+    if (
+      draft.species.some(
+        (item) => !speciesCatalog.some((globalSpecies) => globalSpecies.id === item.speciesId),
+      )
+    ) {
+      throw new Error("Asocia cada especie desde el catálogo global antes de guardar.");
+    }
+
+    if (draft.references.some((reference) => !draft.species.some((item) => item.speciesId === reference.speciesId))) {
       throw new Error("Hay referencias asociadas a especies que ya no están configuradas.");
     }
 
@@ -596,12 +644,14 @@ export default function Parameters() {
         <ParameterDialog
           key={editingParameter.id || "new"}
           initialParameter={editingParameter}
+          speciesCatalog={speciesCatalog}
           existingNames={parameters
             .filter((parameter) => parameter.id !== editingParameter.id)
             .map((parameter) => parameter.name)}
           saving={saving}
           onClose={() => setEditingParameter(null)}
           onSave={saveParameter}
+          onCreateSpecies={createGlobalSpecies}
         />
       )}
     </section>
@@ -610,18 +660,22 @@ export default function Parameters() {
 
 interface ParameterDialogProps {
   initialParameter: Parameter;
+  speciesCatalog: Species[];
   existingNames: string[];
   saving: boolean;
   onClose: () => void;
   onSave: (parameter: Parameter) => Promise<void>;
+  onCreateSpecies: (name: string, observations: string) => Promise<Species>;
 }
 
 function ParameterDialog({
   initialParameter,
+  speciesCatalog,
   existingNames,
   saving,
   onClose,
   onSave,
+  onCreateSpecies,
 }: ParameterDialogProps) {
   const [draft, setDraft] = useState<Parameter>(() => ({
     ...initialParameter,
@@ -635,32 +689,35 @@ function ParameterDialog({
   const [showSpeciesDialog, setShowSpeciesDialog] = useState(false);
   const [newSpeciesName, setNewSpeciesName] = useState("");
   const [newSpeciesObservations, setNewSpeciesObservations] = useState("");
+  const [speciesSaving, setSpeciesSaving] = useState(false);
   const [technicalExpanded, setTechnicalExpanded] = useState(false);
   const [formError, setFormError] = useState("");
 
-  const availableSpecies = SPECIES_CATALOG.filter(
-    (name) =>
-      name.toLocaleLowerCase("es").includes(speciesSearch.trim().toLocaleLowerCase("es")) &&
-      !draft.species.some((species) => species.name.toLocaleLowerCase("es") === name.toLocaleLowerCase("es")),
+  const availableSpecies = speciesCatalog.filter(
+    (species) =>
+      species.name.toLocaleLowerCase("es").includes(speciesSearch.trim().toLocaleLowerCase("es")) &&
+      !draft.species.some((item) => item.speciesId === species.id),
   );
 
   const updateDraft = (changes: Partial<Parameter>) => {
     setDraft((current) => ({ ...current, ...changes }));
   };
 
-  const addSpecies = (name: string, observations = "") => {
-    const cleanedName = name.trim();
-    if (!cleanedName) return;
-    if (draft.species.some((species) => species.name.toLocaleLowerCase("es") === cleanedName.toLocaleLowerCase("es"))) {
+  const addSpecies = (globalSpecies: Species, observations = globalSpecies.observations) => {
+    if (!globalSpecies.id) {
+      setFormError("La especie no tiene un identificador global válido.");
+      return;
+    }
+    if (draft.species.some((item) => item.speciesId === globalSpecies.id)) {
       setFormError("Esta especie ya está asociada al parámetro.");
       return;
     }
     const species: ParameterSpecies = {
       id: createId(),
       parameterId: draft.id,
-      name: cleanedName,
+      name: globalSpecies.name,
       observations,
-      speciesId: "",
+      speciesId: globalSpecies.id,
       referenceText: "",
       alertText: "",
     };
@@ -668,8 +725,10 @@ function ParameterDialog({
     setFormError("");
   };
 
-  const removeSpecies = (speciesId: string) => {
-    const linkedReferences = draft.references.filter((reference) => reference.speciesId === speciesId);
+  const removeSpecies = (associationId: string) => {
+    const association = draft.species.find((species) => species.id === associationId);
+    if (!association) return;
+    const linkedReferences = draft.references.filter((reference) => reference.speciesId === association.speciesId);
     const shouldRemove = linkedReferences.length === 0
       ? true
       : window.confirm(
@@ -677,8 +736,8 @@ function ParameterDialog({
         );
     if (!shouldRemove) return;
     updateDraft({
-      species: draft.species.filter((species) => species.id !== speciesId),
-      references: draft.references.filter((reference) => reference.speciesId !== speciesId),
+      species: draft.species.filter((species) => species.id !== associationId),
+      references: draft.references.filter((reference) => reference.speciesId !== association.speciesId),
     });
   };
 
@@ -690,7 +749,7 @@ function ParameterDialog({
     const reference: ParameterReference = {
       id: createId(),
       parameterId: draft.id,
-      speciesId: speciesId ?? draft.species[0].id,
+      speciesId: speciesId ?? draft.species[0].speciesId,
       ageMin: null,
       ageMax: null,
       ageUnit: "años",
@@ -939,18 +998,18 @@ function ParameterDialog({
 
                     {availableSpecies.length > 0 && (
                       <div className="flex flex-wrap gap-2">
-                        {availableSpecies.map((name) => (
+                        {availableSpecies.map((species) => (
                           <button
-                            key={name}
+                            key={species.id}
                             type="button"
-                            onClick={() => addSpecies(name)}
+                            onClick={() => addSpecies(species)}
                             className="rounded-full border border-slate-200 px-3 py-1.5 text-[11px] font-semibold text-[#52617A] transition hover:border-[#2BB5C3] hover:bg-[#EAF9FB] hover:text-[#168f9b]"
                           >
-                            + {name}
+                            + {species.name}
                           </button>
                         ))}
                         {speciesSearch.trim() &&
-                          !SPECIES_CATALOG.some((name) => name.toLocaleLowerCase("es") === speciesSearch.trim().toLocaleLowerCase("es")) && (
+                          !speciesCatalog.some((species) => species.name.toLocaleLowerCase("es") === speciesSearch.trim().toLocaleLowerCase("es")) && (
                             <button
                               type="button"
                               onClick={() => {
@@ -1281,16 +1340,22 @@ function ParameterDialog({
                     setFormError("Escribe el nombre de la especie.");
                     return;
                   }
-                  const wasAdded = !draft.species.some(
-                    (species) =>
-                      species.name.toLocaleLowerCase("es") === newSpeciesName.trim().toLocaleLowerCase("es"),
-                  );
-                  addSpecies(newSpeciesName, newSpeciesObservations.trim());
-                  if (wasAdded) setShowSpeciesDialog(false);
+                  setSpeciesSaving(true);
+                  setFormError("");
+                  void onCreateSpecies(newSpeciesName.trim(), newSpeciesObservations.trim())
+                    .then((species) => {
+                      addSpecies(species, newSpeciesObservations.trim());
+                      setShowSpeciesDialog(false);
+                    })
+                    .catch((error: unknown) => {
+                      setFormError(getErrorMessage(error));
+                    })
+                    .finally(() => setSpeciesSaving(false));
                 }}
+                disabled={speciesSaving}
                 className="rounded-xl bg-[#2BB5C3] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#239eaa]"
               >
-                Guardar especie
+                {speciesSaving ? "Guardando..." : "Guardar especie"}
               </button>
             </div>
           </div>
@@ -1334,7 +1399,7 @@ function ReferenceEditor({
             onChange={(event) => onChange({ speciesId: event.target.value })}
             className={inputClass}
           >
-            {species.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            {species.map((item) => <option key={item.id} value={item.speciesId}>{item.name}</option>)}
           </select>
         </div>
         <div>
