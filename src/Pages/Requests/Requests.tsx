@@ -21,6 +21,7 @@ function getErrorMessage(error: unknown): string {
 export default function Requests() {
     const [requests, setRequests] = useState<LaboratoryRequest[]>([]);
     const [clients, setClients] = useState<Cliente[]>([]);
+    const [clientsError, setClientsError] = useState("");
     const [medics, setMedics] = useState<Medico[]>([]);
     const [species, setSpecies] = useState<Species[]>([]);
     const [exams, setExams] = useState<Exam[]>([]);
@@ -55,6 +56,9 @@ export default function Requests() {
 
             if (clientResult.status === "fulfilled") {
                 setClients(clientResult.value.clients);
+                setClientsError("");
+            } else {
+                setClientsError(getErrorMessage(clientResult.reason));
             }
 
             if (medicalResult.status === "fulfilled") {
@@ -210,7 +214,7 @@ export default function Requests() {
             )}
 
             {formOpen && (
-                <RequestForm request={editingRequest} catalogs={catalogs} clients={clients} medics={medics} saving={busy} onClose={closeForm} onSave={saveRequest}/>
+                <RequestForm request={editingRequest} catalogs={catalogs} clients={clients} clientsError={clientsError} medics={medics} saving={busy} onClose={closeForm} onSave={saveRequest}/>
             )}
 
             {printRequest && (

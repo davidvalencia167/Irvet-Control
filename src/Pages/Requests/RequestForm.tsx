@@ -12,6 +12,7 @@ interface RequestFormProps {
     request: LaboratoryRequest | null;
     catalogs: RequestFormCatalogs;
     clients: Cliente[];
+    clientsError: string;
     medics:  Medico[];
     saving: boolean;
     onClose: () => void;
@@ -115,7 +116,7 @@ function getErrorMessage(error: unknown): string {
         : "Ocurrió un error inesperado.";
 }
 
-export default function RequestForm({request, catalogs, medics, saving, onClose, onSave}: RequestFormProps) {
+export default function RequestForm({request, catalogs, clientsError, medics, saving, onClose, onSave}: RequestFormProps) {
     const [form, setForm] = useState<RequestFormState>(() => initialState(request));
     const [error, setError] = useState("");
     const [importWarning, setImportWarning] = useState("");
@@ -466,6 +467,15 @@ export default function RequestForm({request, catalogs, medics, saving, onClose,
                       </option>
                     ))}
                   </select>
+                  {clientsError ? (
+                    <p className="mt-1.5 text-xs font-medium text-rose-600" role="alert">
+                      No se pudieron cargar los clientes: {clientsError}
+                    </p>
+                  ) : catalogs.clients.length === 0 ? (
+                    <p className="mt-1.5 text-xs text-[#6B7A99]">
+                      No hay clientes registrados. Cree uno desde el módulo Clientes.
+                    </p>
+                  ) : null}
                 </div>
 
                 <div>
