@@ -32,6 +32,7 @@ import type {
 } from "../types/tasks";
 import Exams from "../Pages/Exams/Exams";
 import Breeds from "../Pages/Breeds/Breeds";
+import Requests from "../Pages/Requests/Requests";
 
 type ModuleKey =
   | "dashboard"
@@ -46,6 +47,7 @@ type ModuleKey =
   | "parameters"
   | "exams"
   | "breeds"
+  | "requests"
   | "dispatch";
 
 const Dispatch = lazy(() => import("../Pages/Dispatch/Dispatch"));
@@ -333,6 +335,7 @@ useInactivityLogout(
       { key: "parameters", label: "Parámetros" },
       { key: "exams", label: "Exámenes"},
       { key: "breeds", label: "Razas"},
+      { key: "requests", label: "Solicitudes"},
       { key: "dispatch", label: "Centro de Despachos IA" },
     ];
 
@@ -705,6 +708,25 @@ if (authLoading) {
       onLogout={handleAuthLogout}
     >
       <Breeds />
+    </MainLayout>
+  );
+}
+
+  if (visibleModule === "requests") {
+  return (
+    <MainLayout
+      ordenes={ordenes}
+      title="Solicitudes"
+      showNewOrderButton={false}
+      activeModule={visibleModule}
+      onSelectModule={(moduleKey) =>
+        setActiveModule(moduleKey as ModuleKey)
+      }
+      sidebarItems={visibleSidebarItems}
+      userName={authUser.nombre}
+      onLogout={handleAuthLogout}
+    >
+      <Requests />
     </MainLayout>
   );
 }

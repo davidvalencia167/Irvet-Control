@@ -1,0 +1,221 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { RequestFormCatalogs, LaboratoryRequest, RequestProfessional } from "../../types/requests";
+import type { Medico, Cliente } from "../../types";
+import type { Species } from "../../types/parameters";
+import type { Exam } from "../../types/exams";
+import { requestApi } from "../../api/requests";
+import { api } from "../../api/resources";
+import { examApi } from "../../api/exams";
+import { RefreshCw } from "lucide-react";
+import RequestsList from "./RequestsList";
+import RequestForm from "./RequestForm";
+import RequestPrint from "./RequestPrint";
+
+
+function getErrorMessage(error: unknown): string {
+    return error instanceof Error
+        ? error.message
+        : "Ocurrió un error inesperado.";
+}
+
+export default function Requests() {
+    const [requests, setRequests] = useState<LaboratoryRequest[]>([]);
+    const [clients, setClients] = useState<Cliente[]>([]);
+    const [medics, setMedics] = useState<Medico[]>([]);
+    const [species, setSpecies] = useState<Species[]>([]);
+    const [exams, setExams] = useState<Exam[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [busy, setBusy] = useState(false);
+    const [notice, setNotice] = useState("");
+    const [formOpen, setFormOpen] = useState(false);
+    const [printRequest, setPrintRequest] = useState<LaboratoryRequest | null>(null);
+    const [editingRequest, setEditingRequest] = useState<LaboratoryRequest | null>(null);
+
+    const loadData = useCallback(async (showSpinner = true) => {
+        if (showSpinner) setLoading(true);
+
+        try {
+            const [
+                requestResult,
+                clientResult,
+                medicalResult,
+                speciesResult,
+                examResult,
+            ] = await Promise.allSettled([
+                requestApi.list(),
+                api.clients(),
+                api.veterinarians(),
+                examApi.species(),
+                examApi.exams(),
+            ]);
+
+            if (requestResult.status === "fulfilled") {
+                setRequests(requestResult.value.requests);
+            }
+
+            if (clientResult.status === "fulfilled") {
+                setClients(clientResult.value.clients);
+            }
+
+            if (medicalResult.status === "fulfilled") {
+                setMedics(medicalResult.value.veterinarians);
+            }
+
+            if (speciesResult.status === "fulfilled") {
+                setSpecies(speciesResult.value.species);
+            }
+
+            if (examResult.status === "fulfilled") {
+                setExams(examResult.value.exams);
+            }
+
+            const rejected = [
+                requestResult,
+                clientResult,
+                medicalResult,
+                speciesResult,
+                examResult,
+            ].filter(
+                (result): result is PromiseRejectedResult =>
+                    result.status === "rejected",
+            );
+
+            if (rejected.length > 0) {
+                setNotice(
+                    `No se pudieron cargar todos los datos: ${getErrorMessage(
+                    rejected[0].reason,
+                )}`
+                );
+            } else {
+                setNotice("");
+            }
+        } catch (error) {
+            setNotice(
+                `No se pudieron cargar las solicitudes: ${getErrorMessage(error)}`,
+            );
+        } finally {
+            if (showSpinner) setLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        void loadData();
+    }, [loadData]);
+
+    const catalogs = useMemo<RequestFormCatalogs>(() => {
+        const professionals: RequestProfessional[] = medics.map((medical) => ({
+            id: medical.id,
+            name: medical.nombre,
+            professionalCard: medical.matricula,
+            clinic: medical.clinica,
+            phone: medical.telefono,
+            email: medical.correo,
+        }));
+
+        return {
+            species,
+            exams,
+            patients: [],
+            clients: clients.map((client) => ({
+                id: client.id,
+                name: client.nombre,
+                description: client.nit,
+            })),
+            professionals,
+        };
+    }, [clients, medics, species, exams]);
+
+    const openCreate = () => {
+        setEditingRequest(null);
+        setFormOpen(true);
+    };
+
+    const openEdit = (request: LaboratoryRequest) => {
+        setEditingRequest(request);
+        setFormOpen(true);
+    };
+
+    const closeForm = () => {
+        if (busy) return;
+        setFormOpen(false);
+        setEditingRequest(null);
+    };
+
+    const saveRequest = async (
+        payload: Parameters<typeof requestApi.save>[0],
+    ) => {
+        setBusy(true);
+
+        try {
+            await requestApi.save(payload, editingRequest?.id);
+            await loadData(false);
+            setFormOpen(false);
+            setEditingRequest(null);
+            setNotice(
+                editingRequest
+                  ? "Solicitud actualizada correctamente."
+                  : "Solicitud creada correctamente.",
+            );
+        } catch (error) {
+            setNotice(`No se pudo guardar la solicitud: ${getErrorMessage(error)}`);
+            throw error;
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const deleteRequests = async (selected: LaboratoryRequest[]) => {
+        if (selected.length === 0) return;
+
+        const message =
+            selected.length === 1
+            ? `¿Desea eliminar la solicitud ${selected[0].code}?`
+            : `¿Desea eliminar las ${selected.length} solicitudes seleccionadas?`;
+        
+        if (!window.confirm(`${message} Esta acción no se puede deshacer.`)) {
+            return;
+        }
+
+        setBusy(true);
+
+        try {
+            for (const request of selected) {
+                await requestApi.delete(request.id);
+            }
+
+            await loadData(false);
+            setNotice("Solicitud(es) eliminada(s) correctamente.");
+        } catch (error) {
+            setNotice(`No se pudieron eliminar las solicitudes: ${getErrorMessage(error)}`);
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return(
+        <section className="space-y-4">
+            {notice && (
+                <div className={`rounded-xl border px-4 py-3 text-sm ${ notice.toLocaleLowerCase().includes("correctamente") ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-amber-200 bg-amber-50 text-amber-800"}`}>{notice}</div>
+            )}
+
+            {loading ? (
+                <div className="flex min-h-48 items-center justify-center rounded-2xl bg-white shadow-sm">
+                    <div className="flex items-center gap-2 text-sm font-bold text-[#1B2B4B]">
+                        <RefreshCw size={16} className="animate-spin"/>
+                        Cargando solicitudes...
+                    </div>
+                </div>
+            ): (
+                <RequestsList requests={requests} busy={busy} onAdd={openCreate} onEdit={openEdit} onPrint={(request) => setPrintRequest(request)} onDelete={deleteRequests} onRefresh={() => void loadData()}/>
+            )}
+
+            {formOpen && (
+                <RequestForm request={editingRequest} catalogs={catalogs} clients={clients} medics={medics} saving={busy} onClose={closeForm} onSave={saveRequest}/>
+            )}
+
+            {printRequest && (
+                <RequestPrint request={printRequest} onClose={() => setPrintRequest(null)}/>
+            )}
+        </section>
+    )
+}
