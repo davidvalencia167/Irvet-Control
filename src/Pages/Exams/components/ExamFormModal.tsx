@@ -228,7 +228,7 @@ export default function ExamFormModal({exam, examTypes, species, parameters, sav
                                 <div className="grid gap-4 md:grid-cols-2">
                                     <div>
                                         <label htmlFor="exam-name" className={labelClass}>Nombre *</label>
-                                        <input id="exam-name" autoFocus value={form.name} onChange={(event) => updateForm({ name: event.target.validationMessage })} maxLength={160} placeholder="Ej. Perfil renal" className={inputClass} />
+                                        <input id="exam-name" autoFocus value={form.name} onChange={(event) => updateForm({ name: event.target.value })} maxLength={160} placeholder="Ej. Perfil renal" className={inputClass} />
                                     </div>
 
                                     <div>
