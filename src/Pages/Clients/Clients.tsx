@@ -1,4 +1,4 @@
-import { ChevronDown, Edit2, Eye, Plus, Search, ToggleLeft, ToggleRight, X } from "lucide-react";
+import { ChevronDown, Edit2, Eye, Plus, Search, ToggleLeft, ToggleRight, Trash2, X } from "lucide-react";
 import type { Cliente } from "../../types";
 import { useState } from "react";
 import { IC } from "../../constants";
@@ -22,9 +22,10 @@ interface Props {
     clientes: Cliente[];
     onSave: (data: Omit<Cliente, "id">, id?: string) => void;
     onToggle: (id: string) => void;
+    onDelete: (id: string) => Promise<void>;
 }
 
-export default function Clients({clientes, onSave, onToggle} : Props) {
+export default function Clients({clientes, onSave, onToggle, onDelete} : Props) {
     const [search, setSearch] = useState("");
     const [filter, setFilter] = useState<"Todos" | "Activo" | "Inactivo">("Todos");
     const [formOpen, setFormOpen] = useState(false);
@@ -32,6 +33,8 @@ export default function Clients({clientes, onSave, onToggle} : Props) {
     const [form, setForm] = useState(EMPTY_CLIENTE());
     const [viewItem, setViewItem] = useState<Cliente | null>(null);
     const [errors, setErrors] = useState<Record<string, string>>({});
+    const [deleteError, setDeleteError] = useState("");
+    const [deletingId, setDeletingId] = useState<string | null>(null);
 
     const upd = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -50,6 +53,26 @@ export default function Clients({clientes, onSave, onToggle} : Props) {
         if (!validate()) return;
         onSave(form, editingId ?? undefined);
         closeForm();
+    };
+
+    const handleDelete = async (client: Cliente) => {
+        if (!window.confirm(`¿Eliminar permanentemente al cliente "${client.nombre}"?`)) {
+            return;
+        }
+
+        setDeleteError("");
+        setDeletingId(client.id);
+        try {
+            await onDelete(client.id);
+        } catch (error) {
+            setDeleteError(
+                error instanceof Error
+                    ? error.message
+                    : "No se pudo eliminar el cliente.",
+            );
+        } finally {
+            setDeletingId(null);
+        }
     };
 
     const visible = clientes.filter((c) => {
@@ -90,6 +113,11 @@ export default function Clients({clientes, onSave, onToggle} : Props) {
         ))}
       </div>
 
+      {deleteError && (
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
+          {deleteError}
+        </div>
+      )}
       
       {formOpen && (
         <div className="bg-white rounded-2xl border border-[rgba(43,181,195,0.25)] overflow-hidden" style={{ boxShadow: "0 4px 20px rgba(43,181,195,0.12)" }}>
@@ -201,6 +229,16 @@ export default function Clients({clientes, onSave, onToggle} : Props) {
                       <button onClick={() => openEdit(c)} className="w-7 h-7 rounded-lg bg-[#F4F7FA] hover:bg-[#EEF2F7] text-[#6B7A99] hover:text-[#1B2B4B] flex items-center justify-center transition-colors" title="Editar"><Edit2 size={13} /></button>
                       <button onClick={() => onToggle(c.id)} className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors ${c.estado === "Activo" ? "bg-amber-50 hover:bg-amber-100 text-amber-500" : "bg-emerald-50 hover:bg-emerald-100 text-emerald-500"}`} title={c.estado === "Activo" ? "Desactivar" : "Activar"}>
                         {c.estado === "Activo" ? <ToggleLeft size={13} /> : <ToggleRight size={13} />}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDelete(c)}
+                        disabled={deletingId !== null}
+                        className="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 flex items-center justify-center transition-colors disabled:cursor-wait disabled:opacity-50"
+                        title="Eliminar cliente"
+                        aria-label={`Eliminar cliente ${c.nombre}`}
+                      >
+                        <Trash2 size={13} />
                       </button>
                     </div>
                   </td>

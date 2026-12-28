@@ -449,6 +449,12 @@ if (authLoading) {
     setClientes(result.clients);
   };
 
+  const handleDeleteCliente = async (id: string) => {
+    await api.deleteClient(id);
+    const result = await api.clients();
+    setClientes(result.clients);
+  };
+
   const handleSaveMedico = async (data: Omit<Medico, "id">, id?: string) => {
     await api.saveVeterinarian(data, id);
     const result = await api.veterinarians();
@@ -570,7 +576,7 @@ if (authLoading) {
         userName={authUser.nombre}
         onLogout={handleAuthLogout}
       >
-        <Clients clientes={clientes} onSave={handleSaveCliente} onToggle={handleToggleCliente} />
+        <Clients clientes={clientes} onSave={handleSaveCliente} onToggle={handleToggleCliente} onDelete={handleDeleteCliente} />
       </MainLayout>
     );
   }
