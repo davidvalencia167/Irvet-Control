@@ -726,7 +726,7 @@ if (authLoading) {
       userName={authUser.nombre}
       onLogout={handleAuthLogout}
     >
-      <Requests />
+      <Requests initialClients={clientes} />
     </MainLayout>
   );
 }

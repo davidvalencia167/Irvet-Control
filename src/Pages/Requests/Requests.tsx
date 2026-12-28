@@ -13,6 +13,10 @@ import RequestForm from "./RequestForm";
 import RequestPrint from "./RequestPrint";
 import RequestResults from "./RequestResults";
 
+interface RequestsProps {
+    initialClients?: Cliente[];
+}
+
 
 function getErrorMessage(error: unknown): string {
     return error instanceof Error
@@ -20,9 +24,9 @@ function getErrorMessage(error: unknown): string {
         : "Ocurrió un error inesperado.";
 }
 
-export default function Requests() {
+export default function Requests({ initialClients = [] }: RequestsProps) {
     const [requests, setRequests] = useState<LaboratoryRequest[]>([]);
-    const [clients, setClients] = useState<Cliente[]>([]);
+    const [clients, setClients] = useState<Cliente[]>(initialClients);
     const [clientsError, setClientsError] = useState("");
     const [medics, setMedics] = useState<Medico[]>([]);
     const [species, setSpecies] = useState<Species[]>([]);
@@ -61,7 +65,13 @@ export default function Requests() {
             }
 
             if (clientResult.status === "fulfilled") {
-                setClients(clientResult.value.clients);
+                setClients((current) => {
+                    const apiClients = clientResult.value.clients;
+                    const clientsById = new Map(
+                        [...current, ...apiClients].map((client) => [client.id, client]),
+                    );
+                    return [...clientsById.values()];
+                });
                 setClientsError("");
             } else {
                 setClientsError(getErrorMessage(clientResult.reason));
@@ -117,6 +127,16 @@ export default function Requests() {
         void loadData();
     }, [loadData]);
 
+    useEffect(() => {
+        if (initialClients.length === 0) return;
+        setClients((current) => {
+            const clientsById = new Map(
+                [...current, ...initialClients].map((client) => [client.id, client]),
+            );
+            return [...clientsById.values()];
+        });
+    }, [initialClients]);
+
     const catalogs = useMemo<RequestFormCatalogs>(() => {
         const professionals: RequestProfessional[] = medics.map((medical) => ({
             id: medical.id,
@@ -132,11 +152,13 @@ export default function Requests() {
             breeds,
             exams,
             patients: [],
-            clients: clients.map((client) => ({
-                id: client.id,
-                name: client.nombre,
-                description: client.nit,
-            })),
+            clients: clients
+                .filter((client) => client.estado === "Activo")
+                .map((client) => ({
+                    id: client.id,
+                    name: client.nombre,
+                    description: client.nit,
+                })),
             professionals,
         };
     }, [clients, medics, species, breeds, exams]);
