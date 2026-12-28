@@ -56,7 +56,7 @@ export default function Clients({clientes, onSave, onToggle, onDelete} : Props) 
     };
 
     const handleDelete = async (client: Cliente) => {
-        if (!window.confirm(`¿Eliminar permanentemente al cliente "${client.nombre}"?`)) {
+        if (!window.confirm(`¿Retirar "${client.nombre}" de los clientes activos? El registro histórico se conservará.`)) {
             return;
         }
 
@@ -68,7 +68,7 @@ export default function Clients({clientes, onSave, onToggle, onDelete} : Props) 
             setDeleteError(
                 error instanceof Error
                     ? error.message
-                    : "No se pudo eliminar el cliente.",
+                    : "No se pudo retirar el cliente de los activos.",
             );
         } finally {
             setDeletingId(null);
@@ -235,8 +235,8 @@ export default function Clients({clientes, onSave, onToggle, onDelete} : Props) 
                         onClick={() => void handleDelete(c)}
                         disabled={deletingId !== null}
                         className="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 flex items-center justify-center transition-colors disabled:cursor-wait disabled:opacity-50"
-                        title="Eliminar cliente"
-                        aria-label={`Eliminar cliente ${c.nombre}`}
+                        title="Retirar de clientes activos"
+                        aria-label={`Retirar de clientes activos a ${c.nombre}`}
                       >
                         <Trash2 size={13} />
                       </button>

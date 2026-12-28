@@ -68,13 +68,6 @@ export const api = {
         });
     },
 
-    async deleteClient(id: string) {
-        return request<{ message: string }>("/clients.php", {
-            method: "DELETE",
-            body: JSON.stringify({ id }),
-        });
-    },
-
     async veterinarians() {
         return request<{ veterinarians: Medico[] }>(
       "/veterinarians.php",
