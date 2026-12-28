@@ -28,6 +28,7 @@ export default function Requests({ initialClients = [] }: RequestsProps) {
     const [requests, setRequests] = useState<LaboratoryRequest[]>([]);
     const [clients, setClients] = useState<Cliente[]>(initialClients);
     const [clientsError, setClientsError] = useState("");
+    const [speciesError, setSpeciesError] = useState("");
     const [medics, setMedics] = useState<Medico[]>([]);
     const [species, setSpecies] = useState<Species[]>([]);
     const [breeds, setBreeds] = useState<RequestFormCatalogs["breeds"]>([]);
@@ -55,7 +56,7 @@ export default function Requests({ initialClients = [] }: RequestsProps) {
                 requestApi.list(),
                 api.clients(),
                 api.veterinarians(),
-                examApi.species(),
+                breedApi.species(),
                 breedApi.breeds(),
                 examApi.exams(),
             ]);
@@ -82,7 +83,21 @@ export default function Requests({ initialClients = [] }: RequestsProps) {
             }
 
             if (speciesResult.status === "fulfilled") {
-                setSpecies(speciesResult.value.species);
+                const normalizedSpecies = speciesResult.value.species.map((item) => ({
+                    id: item.id,
+                    name: item.nombre,
+                    observations: item.observaciones,
+                    createdAt: item.creadoEn ?? "",
+                    updatedAt: item.actualizadoEn ?? "",
+                }));
+                setSpecies(normalizedSpecies);
+                setSpeciesError(
+                    normalizedSpecies.length === 0
+                        ? "No hay especies registradas en el catálogo."
+                        : "",
+                );
+            } else {
+                setSpeciesError(getErrorMessage(speciesResult.reason));
             }
 
             if (breedResult.status === "fulfilled") {
@@ -276,6 +291,7 @@ export default function Requests({ initialClients = [] }: RequestsProps) {
                     request={editingRequest}
                     catalogs={catalogs}
                     clientsError={clientsError}
+                    speciesError={speciesError}
                     saving={busy}
                     onClose={closeForm}
                     onSave={saveRequest}
