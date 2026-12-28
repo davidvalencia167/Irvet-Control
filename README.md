@@ -42,3 +42,11 @@ Route suggestions use courier GPS updated within the last five minutes and strai
 Import `database/exams-schema.sql` into the API database before deploying `exams.php`, `exam-types.php`, and `species.php`.
 
 The migration creates or completes the laboratory, species, parameters, and exam tables. It also adds `parameter_species.species_id` when that column is missing.
+
+## Solicitud: captura e historial de resultados
+
+The request list and request records use the authenticated `requests.php` endpoint already configured in `src/api/resources.ts`. This repository does not include that existing PHP endpoint or its request/patient schema.
+
+To enable persisted laboratory results, import `database/request-results-schema.sql` into the same MySQL database used by the API and deploy `backend/api/request-results.php` beside the existing API scripts as `request-results.php`. This endpoint uses the API's existing `bootstrap.php`, `config.php`, `$pdo`, PHP session, and role checks. It validates patient/exam/parameter associations directly against `laboratory_request_patients`, `laboratory_request_exams`, `exam_parameters`, and `parameters`. Result writes are limited to administrator, legal representative, administrative assistant, and laboratory operator roles.
+
+The endpoint stores immutable, versioned result snapshots keyed by the existing request ID. Each result value retains its patient, exam, and parameter IDs. The existing request API and its schema remain untouched.

@@ -1,5 +1,6 @@
 import type { Exam } from "./exams";
 import type { Species } from "./parameters";
+import type { BreedWithSpecies } from "./breeds";
 
 
 export type RequestStatus = 
@@ -191,6 +192,7 @@ export const EMPTY_EPIDEMIOLOGY: RequestEpidemiology = {
 
 export interface RequestFormCatalogs {
     species: Species[];
+    breeds: BreedWithSpecies[];
     exams: Exam[];
     patients: RequestCatalogOption[];
     clients: RequestCatalogOption[];

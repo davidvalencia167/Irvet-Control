@@ -30,10 +30,11 @@ export default function RequestPrint({
 
   return (
     <div className="fixed inset-0 z-60 flex items-center justify-center bg-[#101A2D]/55 p-3 backdrop-blur-[2px] print:static print:block print:bg-white print:p-0">
+      <style>{`@media print { body * { visibility: hidden !important; } #request-print-document, #request-print-document * { visibility: visible !important; } #request-print-document { position: absolute !important; inset: 0 !important; width: 100% !important; padding: 18mm !important; } }`}</style>
       <section className="flex max-h-[96vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl print:max-h-none print:max-w-none print:overflow-visible print:rounded-none print:shadow-none">
         <header className="flex items-center justify-between border-b border-slate-200 px-5 py-4 print:hidden">
           <h2 className="font-extrabold text-[#1B2B4B]">
-            Documento de solicitud
+            Hoja de trabajo
           </h2>
           <div className="flex items-center gap-2">
             <button
@@ -42,7 +43,7 @@ export default function RequestPrint({
               className="flex items-center gap-2 rounded-xl bg-[#2BB5C3] px-4 py-2 text-sm font-bold text-white"
             >
               <Printer size={16} />
-              Imprimir
+              Imprimir hoja
             </button>
             <button
               type="button"
@@ -213,7 +214,7 @@ export default function RequestPrint({
                       {patient.sampleType}
                     </td>
                     <td className="border border-slate-300 px-2 py-2">
-                      {patient.exams.map((exam) => exam.name).join(", ") ||
+                      {patient.exams.map((exam) => `${exam.name} (${exam.sampleType})`).join(", ") ||
                         "—"}
                     </td>
                   </tr>

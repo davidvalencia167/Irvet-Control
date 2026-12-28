@@ -32,14 +32,58 @@ function normalizeSampleType(value: string): SampleType {
 }
 
 function splitRow(line: string): string[] {
-    if (line.includes("\t")) return line.split("\t").map((item) => item.trim());
+    const delimiters = ["\t", ";", ","];
+    let delimiter = ",";
+    let mostSeparators = -1;
 
-    if (line.includes(";")) return line.split(";").map((item) => item.trim());
+    for (const candidate of delimiters) {
+        let count = 0;
+        let quoted = false;
+        for (let index = 0; index < line.length; index += 1) {
+            if (line[index] === '"') {
+                if (quoted && line[index + 1] === '"') {
+                    index += 1;
+                } else {
+                    quoted = !quoted;
+                }
+            } else if (!quoted && line[index] === candidate) {
+                count += 1;
+            }
+        }
+        if (count > mostSeparators) {
+            delimiter = candidate;
+            mostSeparators = count;
+        }
+    }
 
-    return line.split(",").map((item) => item.trim());
+    const cells: string[] = [];
+    let cell = "";
+    let quoted = false;
+    for (let index = 0; index < line.length; index += 1) {
+        const character = line[index];
+        if (character === '"') {
+            if (quoted && line[index + 1] === '"') {
+                cell += '"';
+                index += 1;
+            } else {
+                quoted = !quoted;
+            }
+        } else if (character === delimiter && !quoted) {
+            cells.push(cell.trim());
+            cell = "";
+        } else {
+            cell += character;
+        }
+    }
+    cells.push(cell.trim());
+    return cells;
 }
 
 export async function importSamplesFile(file:File): Promise<ImportSamplesResult> {
+    if (!/\.(csv|tsv|txt)$/i.test(file.name)) {
+        throw new Error("Formato no compatible. Seleccione un archivo CSV, TSV o TXT.");
+    }
+
     const text = await file.text();
     const lines = text
         .split(/\r?\n/)
@@ -61,23 +105,47 @@ export async function importSamplesFile(file:File): Promise<ImportSamplesResult>
     const rows = lines.slice(1);
     const warnings: string[] = [];
 
-    const patients: RequestPatient[] = rows.map((line, index) => {
+    const patients: RequestPatient[] = [];
+    const identifiers = new Set<string>();
+    rows.forEach((line, index) => {
         const values = splitRow(line);
         const row = Object.fromEntries(
             header.map((column, columnIndex) => [column, values[columnIndex]?.trim() ?? ""]),
         );
 
-        if (!row.identificacion && !row.chip && !row.nombre) {
+        const identification = row.identificacion ?? row.identification ?? "";
+        const name = row.nombre ?? row.name ?? "";
+        const chip = row.chip ?? "";
+        if (!identification && !chip && !name) {
             warnings.push(`La fila ${index + 2} no contiene identificación, chip ni nombre.`);
+            return;
         }
 
-        return {
+        const keys = [identification, chip]
+            .map((value) => value.trim().toLocaleLowerCase("es"))
+            .filter(Boolean);
+        if (keys.some((key) => identifiers.has(key))) {
+            warnings.push(`La fila ${index + 2} está duplicada por identificación o chip y se omitió.`);
+            return;
+        }
+        keys.forEach((key) => identifiers.add(key));
+
+        const sexValue = row.sexo ?? row.sex ?? "";
+        const sampleValue = row.tipo_muestra ?? row.muestra ?? row.sample_type ?? "";
+        const sexIsValid = ["macho", "m", "hembra", "h"].includes(sexValue.trim().toLocaleLowerCase("es"));
+        const sampleIsValid = !sampleValue || [
+            "sangre", "suero", "plasma", "orina", "heces", "tejido", "hisopado", "otro",
+        ].includes(sampleValue.trim().toLocaleLowerCase("es"));
+        if (!sexIsValid && sexValue) warnings.push(`La fila ${index + 2} tiene un sexo no reconocido; revise la previsualización.`);
+        if (!sampleIsValid) warnings.push(`La fila ${index + 2} tiene un tipo de muestra no reconocido; se marcó como Otro.`);
+
+        patients.push({
             id: crypto.randomUUID(),
-            number: String(index + 1),
-            identification: row.identificacion ?? row.identification ?? "",
-            chip: row.chip ?? "",
+            number: String(patients.length + 1),
+            identification,
+            chip,
             registration: row.registro ?? row.registration ?? "",
-            name: row.nombre ?? row.name ?? "",
+            name,
             breed: row.raza ?? row.breed ?? "",
             sex: normalizeSex(row.sexo ?? row.sex ?? ""),
             age: row.edad ?? row.age ?? "",
@@ -88,7 +156,7 @@ export async function importSamplesFile(file:File): Promise<ImportSamplesResult>
             ),
             observations: row.observaciones ?? "",
             exams: [],
-        };
+        });
     });
 
     if (patients.length === 0) {

@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import type { Cliente, Medico } from "../../types";
-import { EMPTY_EPIDEMIOLOGY, EMPTY_OWNER, EMPTY_PROFESSIONAL, type LaboratoryRequest, type LaboratoryRequestWritePayload, type RequestFormCatalogs, type RequestOwner, type RequestPatient, type RequestProfessional, type RequestStatus } from "../../types/requests";
+import { EMPTY_EPIDEMIOLOGY, EMPTY_OWNER, EMPTY_PROFESSIONAL, type ImportSamplesResult, type LaboratoryRequest, type LaboratoryRequestWritePayload, type RequestFormCatalogs, type RequestOwner, type RequestPatient, type RequestProfessional, type RequestStatus } from "../../types/requests";
 import { importSamplesFile } from "../../utils/requestSamples";
 import RequestHistory from "./RequestHistory";
 import RequestPatients from "./RequestPatients";
@@ -11,9 +10,7 @@ import { Upload, X } from "lucide-react";
 interface RequestFormProps {
     request: LaboratoryRequest | null;
     catalogs: RequestFormCatalogs;
-    clients: Cliente[];
     clientsError: string;
-    medics:  Medico[];
     saving: boolean;
     onClose: () => void;
     onSave: (payload: LaboratoryRequestWritePayload) => Promise<void>;
@@ -116,10 +113,11 @@ function getErrorMessage(error: unknown): string {
         : "Ocurrió un error inesperado.";
 }
 
-export default function RequestForm({request, catalogs, clientsError, medics, saving, onClose, onSave}: RequestFormProps) {
+export default function RequestForm({request, catalogs, clientsError, saving, onClose, onSave}: RequestFormProps) {
     const [form, setForm] = useState<RequestFormState>(() => initialState(request));
     const [error, setError] = useState("");
     const [importWarning, setImportWarning] = useState("");
+    const [importPreview, setImportPreview] = useState<ImportSamplesResult | null>(null);
     const [dirty, setDirty] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -173,12 +171,6 @@ export default function RequestForm({request, catalogs, clientsError, medics, sa
         clientName: client?.name ?? "",
        });
 
-       if (client) {
-            const fullClient = medics.length >= 0
-                ? undefined
-                : undefined
-            void fullClient;
-       }
     };
 
     const changeSpecies = (speciesId: string) => {
@@ -216,29 +208,65 @@ export default function RequestForm({request, catalogs, clientsError, medics, sa
     try {
       setImportWarning("");
       const result = await importSamplesFile(file);
-
-      updateForm({
-        patients: [
-          ...form.patients,
-          ...result.patients.map((patient, index) => ({
-            ...patient,
-            number: String(form.patients.length + index + 1),
-            speciesId: form.speciesId,
-            speciesName: form.speciesName,
-          })),
-        ],
-      });
-
-      setImportWarning(
-        result.warnings.length > 0
-          ? result.warnings.join(" ")
-          : "Muestras importadas correctamente.",
+      const existingIdentifiers = new Set(
+        form.patients.flatMap((patient) =>
+          [patient.identification, patient.chip]
+            .map((value) => value.trim().toLocaleLowerCase("es"))
+            .filter(Boolean),
+        ),
       );
+      const warnings = [...result.warnings];
+      const patients = result.patients.filter((patient, index) => {
+        const duplicate = [patient.identification, patient.chip]
+          .map((value) => value.trim().toLocaleLowerCase("es"))
+          .filter(Boolean)
+          .some((value) => existingIdentifiers.has(value));
+        if (duplicate) {
+          warnings.push(`El registro ${index + 1} ya existe en esta solicitud y se omitió.`);
+          return false;
+        }
+        return true;
+      }).map((patient) => {
+        const species = patient.speciesName
+          ? catalogs.species.find((item) =>
+              item.name.trim().toLocaleLowerCase("es") === patient.speciesName.trim().toLocaleLowerCase("es"),
+            )
+          : catalogs.species.find((item) => item.id === form.speciesId);
+        if (patient.speciesName && !species) {
+          warnings.push(`No se encontró la especie "${patient.speciesName}" en el catálogo; selecciónela antes de guardar.`);
+        }
+        return {
+          ...patient,
+          speciesId: species?.id ?? "",
+          speciesName: species?.name ?? patient.speciesName,
+        };
+      });
+      setImportPreview({ patients, warnings });
     } catch (importError) {
       setImportWarning(getErrorMessage(importError));
     } finally {
       event.target.value = "";
     }
+  };
+
+  const confirmImport = () => {
+    if (!importPreview) return;
+    updateForm({
+      patients: [
+        ...form.patients,
+        ...importPreview.patients.map((patient, index) => ({
+          ...patient,
+          number: String(form.patients.length + index + 1),
+        })),
+      ],
+    });
+    const summary = `Se agregaron ${importPreview.patients.length} paciente(s).`;
+    setImportWarning(
+      importPreview.warnings.length
+        ? `${summary} ${importPreview.warnings.join(" ")}`
+        : summary,
+    );
+    setImportPreview(null);
   };
 
   const requestClose = () => {
@@ -306,6 +334,18 @@ export default function RequestForm({request, catalogs, clientsError, medics, sa
       if (patient.exams.length === 0) {
         setError(
           `El paciente ${patient.number} debe tener al menos un examen asociado.`,
+        );
+        return false;
+      }
+
+      const incompatibleExam = patient.exams.find((requestedExam) => {
+        const exam = catalogs.exams.find((item) => item.id === requestedExam.examId);
+        return exam && exam.species.length > 0 &&
+          !exam.species.some((species) => species.id === patient.speciesId);
+      });
+      if (incompatibleExam) {
+        setError(
+          `El examen "${incompatibleExam.name}" no está configurado para la especie de ${patient.name || `paciente ${patient.number}`}.`,
         );
         return false;
       }
@@ -549,6 +589,30 @@ export default function RequestForm({request, catalogs, clientsError, medics, sa
                     {importWarning}
                   </p>
                 )}
+                {importPreview && (
+                  <div className="mt-3 space-y-3 rounded-xl border border-sky-200 bg-sky-50 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm font-bold text-[#1B2B4B]">
+                        Previsualización: {importPreview.patients.length} registro(s) válido(s)
+                      </p>
+                      <div className="flex gap-2">
+                        <button type="button" onClick={() => setImportPreview(null)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold">Cancelar</button>
+                        <button type="button" onClick={confirmImport} disabled={!importPreview.patients.length} className="rounded-lg bg-[#2BB5C3] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50">Agregar registros</button>
+                      </div>
+                    </div>
+                    {importPreview.warnings.length > 0 && (
+                      <ul className="list-inside list-disc space-y-1 text-xs text-amber-800">
+                        {importPreview.warnings.map((warning, index) => <li key={`${index}:${warning}`}>{warning}</li>)}
+                      </ul>
+                    )}
+                    <div className="max-h-44 overflow-auto rounded-lg border border-sky-100 bg-white">
+                      <table className="w-full min-w-155 text-left text-xs">
+                        <thead className="sticky top-0 bg-slate-100"><tr><th className="p-2">Nombre</th><th className="p-2">Identificación</th><th className="p-2">Chip</th><th className="p-2">Especie</th><th className="p-2">Raza</th><th className="p-2">Sexo / edad</th><th className="p-2">Muestra</th></tr></thead>
+                        <tbody>{importPreview.patients.map((patient) => <tr key={patient.id} className="border-t border-slate-100"><td className="p-2">{patient.name || "—"}</td><td className="p-2">{patient.identification || "—"}</td><td className="p-2">{patient.chip || "—"}</td><td className="p-2">{patient.speciesName || "—"}</td><td className="p-2">{patient.breed || "—"}</td><td className="p-2">{patient.sex} / {patient.age || "—"}</td><td className="p-2">{patient.sampleType}</td></tr>)}</tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
               </div>
             </section>
 
@@ -556,6 +620,7 @@ export default function RequestForm({request, catalogs, clientsError, medics, sa
               <RequestPatients
                 patients={form.patients}
                 species={catalogs.species}
+                breeds={catalogs.breeds}
                 exams={catalogs.exams}
                 onChange={(patients) =>
                   updateForm({ patients })

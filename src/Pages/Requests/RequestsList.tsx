@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { LaboratoryRequest } from "../../types/requests";
-import { Plus, Printer, RefreshCw, Search, Trash2 } from "lucide-react";
+import { FlaskConical, Plus, Printer, RefreshCw, Search, Trash2 } from "lucide-react";
 
 
 interface RequestsListProps {
@@ -9,6 +9,7 @@ interface RequestsListProps {
     onAdd: () => void;
     onEdit: (request: LaboratoryRequest) => void;
     onPrint: (request: LaboratoryRequest) => void;
+    onResults: (request: LaboratoryRequest) => void;
     onDelete: (requests: LaboratoryRequest[]) => Promise<void>;
     onRefresh: () => void;
 }
@@ -21,6 +22,8 @@ type Filters = {
     species: string;
     additional: string;
 };
+type SortColumn = keyof Filters;
+type SortDirection = "asc" | "desc";
 
 const EMPTY_FILTERS: Filters = {
     entryDate: "",
@@ -52,12 +55,14 @@ function formatDateTime(value: string): string {
     }).format(date);
 }
 
-export default function RequestsList({requests, busy, onAdd, onEdit, onPrint, onDelete, onRefresh,}: RequestsListProps) {
+export default function RequestsList({requests, busy, onAdd, onEdit, onPrint, onResults, onDelete, onRefresh,}: RequestsListProps) {
     const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
     const [globalSearch, setGlobalSearch] = useState("");
+    const [sortColumn, setSortColumn] = useState<SortColumn>("entryDate");
+    const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
 
     const filteredRequests = useMemo(() => {
         const normalizedSearch = globalSearch
@@ -92,8 +97,23 @@ export default function RequestsList({requests, busy, onAdd, onEdit, onPrint, on
                 contains(request.speciesName, filters.species) &&
                 contains(additional, filters.additional)
             );
+        }).sort((left, right) => {
+            const valueFor = (request: LaboratoryRequest): string => {
+                if (sortColumn === "entryDate") return request.entryDate;
+                if (sortColumn === "code") return request.code;
+                if (sortColumn === "client") return request.clientName;
+                if (sortColumn === "status") return request.status;
+                if (sortColumn === "species") return request.speciesName;
+                return request.patients
+                    .map((patient) => `${patient.identification} ${patient.chip} ${patient.name} ${patient.sampleType}`)
+                    .join(" ");
+            };
+            const comparison = sortColumn === "entryDate"
+                ? (Date.parse(valueFor(left)) || 0) - (Date.parse(valueFor(right)) || 0)
+                : valueFor(left).localeCompare(valueFor(right), "es", { numeric: true, sensitivity: "base" });
+            return sortDirection === "asc" ? comparison : -comparison;
         });
-    }, [filters, globalSearch, requests]);
+    }, [filters, globalSearch, requests, sortColumn, sortDirection]);
 
     const pageCount = Math.max(1, Math.ceil(filteredRequests.length / pageSize));
 
@@ -131,6 +151,21 @@ export default function RequestsList({requests, busy, onAdd, onEdit, onPrint, on
 
         return "bg-amber-100 text-amber-700";
     };
+
+    const changeSort = (column: SortColumn) => {
+        if (sortColumn === column) {
+            setSortDirection((current) => current === "asc" ? "desc" : "asc");
+        } else {
+            setSortColumn(column);
+            setSortDirection("asc");
+        }
+    };
+
+    const sortableHeading = (label: string, column: SortColumn) => (
+        <button type="button" onClick={() => changeSort(column)} className="text-left hover:text-[#1B2B4B]">
+            {label}{sortColumn === column ? (sortDirection === "asc" ? " ▲" : " ▼") : ""}
+        </button>
+    );
 
     const deleteSelected = () => {
         if (selectedRequests.length === 0) return;
@@ -175,12 +210,12 @@ export default function RequestsList({requests, busy, onAdd, onEdit, onPrint, on
                                 <th className="w-12 px-3 py-3">
                                     <input type="checkbox" checked={allVisibleSelected} onChange={toggleVisible} />
                                 </th>
-                                <th className="px-3 py-3">Fecha de ingreso</th>
-                                <th className="px-3 py-3">Código</th>
-                                <th className="px-3 py-3">Cliente</th>
-                                <th className="px-3 py-3">Estado</th>
-                                <th className="px-3 py-3">Especie</th>
-                                <th className="px-3 py-3">Pacientes / muestras</th>
+                                <th className="px-3 py-3">{sortableHeading("Fecha de ingreso", "entryDate")}</th>
+                                <th className="px-3 py-3">{sortableHeading("Código", "code")}</th>
+                                <th className="px-3 py-3">{sortableHeading("Cliente", "client")}</th>
+                                <th className="px-3 py-3">{sortableHeading("Estado", "status")}</th>
+                                <th className="px-3 py-3">{sortableHeading("Especie", "species")}</th>
+                                <th className="px-3 py-3">{sortableHeading("Pacientes / muestras", "additional")}</th>
                                 <th className="px-3 py-3">Acciones</th>
                             </tr>
 
@@ -245,7 +280,10 @@ export default function RequestsList({requests, busy, onAdd, onEdit, onPrint, on
                                         )}
                                     </td>
                                     <td className="px-3 py-3">
-                                        <button type="button" onClick={() => onPrint(request)} title="Imprimir solicitud" className="rounded-lg p-2 text-[#1B2B4B] hover:bg-slate-100">
+                                        <button type="button" onClick={() => onResults(request)} title="Abrir resultados" className="rounded-lg p-2 text-[#2BB5C3] hover:bg-slate-100">
+                                            <FlaskConical size={16}/>
+                                        </button>
+                                        <button type="button" onClick={() => onPrint(request)} title="Hoja de trabajo" className="rounded-lg p-2 text-[#1B2B4B] hover:bg-slate-100">
                                             <Printer size={16}/>
                                         </button>
                                     </td>

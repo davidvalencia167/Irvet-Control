@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { Exam } from "../../types/exams";
 import type { Species } from "../../types/parameters";
+import type { BreedWithSpecies } from "../../types/breeds";
 import type { RequestPatient, RequestSex, SampleType } from "../../types/requests";
 import { Plus, Search, Trash2 } from "lucide-react";
 
@@ -8,6 +9,7 @@ import { Plus, Search, Trash2 } from "lucide-react";
 interface RequestPatientsProps {
     patients: RequestPatient[];
     species: Species[];
+    breeds: BreedWithSpecies[];
     exams: Exam[];
     onChange: (patients: RequestPatient[]) => void;
 }
@@ -28,7 +30,7 @@ const SAMPLE_OPTIONS: SampleType[] = [
 const INPUT_CLASS =
     "w-full rounded-lg border border-slate-200 bg-[#F7F9FC] px-2 py-2 text-xs text-[#1B2B4B] outline-none focus:border-[#2BB5C3]";
 
-export default function RequestPatients({patients, species, exams, onChange}: RequestPatientsProps) {
+export default function RequestPatients({patients, species, breeds, exams, onChange}: RequestPatientsProps) {
     const [examSearch, setExamSearch] = useState<Record<string, string>>({});
     
     const activeExams = useMemo(
@@ -59,7 +61,7 @@ export default function RequestPatients({patients, species, exams, onChange}: Re
     };
 
     const removePatient = (patientId: string) => {
-        if (window.confirm("¿Desea eliminar este paciente y sus exámenes asociados?")) {
+        if (!window.confirm("¿Desea eliminar este paciente y sus exámenes asociados?")) {
             return;
         }
         
@@ -114,10 +116,16 @@ export default function RequestPatients({patients, species, exams, onChange}: Re
 
     const updateSpecies = (patient: RequestPatient, speciesId: string) => {
         const selected = species.find((item) => item.id === speciesId);
+        const currentBreed = breeds.some(
+            (breed) => breed.especieId === speciesId && breed.nombre === patient.breed,
+        )
+            ? patient.breed
+            : "";
 
         updatePatient(patient.id, {
             speciesId,
             speciesName: selected?.name ?? "",
+            breed: currentBreed,
         });
     };
 
@@ -127,7 +135,11 @@ export default function RequestPatients({patients, species, exams, onChange}: Re
         ).trim().toLocaleLowerCase("es");
 
         return activeExams.filter(
-            (exam) => !search || exam.name.toLocaleLowerCase("es").includes(search),
+            (exam) =>
+                (exam.species.length === 0 || exam.species.some((item) => item.id === patient.speciesId)) &&
+                (!search ||
+                    exam.name.toLocaleLowerCase("es").includes(search) ||
+                    exam.testTypeName.toLocaleLowerCase("es").includes(search)),
         );
     }
 
@@ -195,7 +207,17 @@ export default function RequestPatients({patients, species, exams, onChange}: Re
                                     </td>
 
                                     <td className="px-2 py-2">
-                                        <input value={patient.breed} onChange={(event) => updatePatient(patient.id, {breed: event.target.value})} className={INPUT_CLASS} />
+                                        <select value={patient.breed} onChange={(event) => updatePatient(patient.id, {breed: event.target.value})} className={INPUT_CLASS}>
+                                            <option value="">Seleccione</option>
+                                            {patient.breed && !breeds.some((breed) => breed.especieId === patient.speciesId && breed.nombre === patient.breed) && (
+                                                <option value={patient.breed}>{patient.breed} (sin catálogo)</option>
+                                            )}
+                                            {breeds
+                                                .filter((breed) => breed.especieId === patient.speciesId)
+                                                .map((breed) => (
+                                                    <option key={breed.id} value={breed.nombre}>{breed.nombre}</option>
+                                                ))}
+                                        </select>
                                     </td>
 
                                     <td className="px-2 py-2">
@@ -232,14 +254,33 @@ export default function RequestPatients({patients, species, exams, onChange}: Re
                                         </div>
 
                                         {patient.exams.length > 0 && (
-                                            <p className="mt-1 text-[10px] text-slate-500">
-                                                {patient.exams.length} seleccionado(s)
-                                            </p>
+                                            <div className="mt-2 space-y-2">
+                                                {patient.exams.map((selectedExam) => (
+                                                    <label key={selectedExam.id} className="flex items-center gap-2 text-[10px] text-slate-600">
+                                                        <span className="min-w-0 flex-1 truncate">{selectedExam.name}</span>
+                                                        <select
+                                                            value={selectedExam.sampleType}
+                                                            aria-label={`Tipo de muestra para ${selectedExam.name}`}
+                                                            onChange={(event) => {
+                                                                const sampleType = event.target.value as SampleType;
+                                                                updatePatient(patient.id, {
+                                                                    exams: patient.exams.map((item) =>
+                                                                        item.id === selectedExam.id ? { ...item, sampleType } : item,
+                                                                    ),
+                                                                });
+                                                            }}
+                                                            className="rounded border border-slate-200 bg-white px-1 py-1"
+                                                        >
+                                                            {SAMPLE_OPTIONS.map((sampleType) => <option key={sampleType} value={sampleType}>{sampleType}</option>)}
+                                                        </select>
+                                                    </label>
+                                                ))}
+                                            </div>
                                         )}
                                     </td>
 
                                     <td className="px-2 py-2">
-                                        <select value={patient.sampleType} onChange={(event) => {const sampleType = event.target.value as SampleType; updatePatient(patient.id, {sampleType, exams: patient.exams.map((exam) => ({...exam, sampleType}))})}} className={INPUT_CLASS}>
+                                        <select value={patient.sampleType} onChange={(event) => {const sampleType = event.target.value as SampleType; updatePatient(patient.id, {sampleType})}} className={INPUT_CLASS}>
                                             {SAMPLE_OPTIONS.map((sampleType) => (
                                                 <option key={sampleType} value={sampleType}>{sampleType}</option>
                                             ))}

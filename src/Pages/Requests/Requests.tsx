@@ -6,10 +6,12 @@ import type { Exam } from "../../types/exams";
 import { requestApi } from "../../api/requests";
 import { api } from "../../api/resources";
 import { examApi } from "../../api/exams";
+import { breedApi } from "../../api/breeds";
 import { RefreshCw } from "lucide-react";
 import RequestsList from "./RequestsList";
 import RequestForm from "./RequestForm";
 import RequestPrint from "./RequestPrint";
+import RequestResults from "./RequestResults";
 
 
 function getErrorMessage(error: unknown): string {
@@ -24,12 +26,14 @@ export default function Requests() {
     const [clientsError, setClientsError] = useState("");
     const [medics, setMedics] = useState<Medico[]>([]);
     const [species, setSpecies] = useState<Species[]>([]);
+    const [breeds, setBreeds] = useState<RequestFormCatalogs["breeds"]>([]);
     const [exams, setExams] = useState<Exam[]>([]);
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState("");
     const [formOpen, setFormOpen] = useState(false);
     const [printRequest, setPrintRequest] = useState<LaboratoryRequest | null>(null);
+    const [resultsRequest, setResultsRequest] = useState<LaboratoryRequest | null>(null);
     const [editingRequest, setEditingRequest] = useState<LaboratoryRequest | null>(null);
 
     const loadData = useCallback(async (showSpinner = true) => {
@@ -41,12 +45,14 @@ export default function Requests() {
                 clientResult,
                 medicalResult,
                 speciesResult,
+                breedResult,
                 examResult,
             ] = await Promise.allSettled([
                 requestApi.list(),
                 api.clients(),
                 api.veterinarians(),
                 examApi.species(),
+                breedApi.breeds(),
                 examApi.exams(),
             ]);
 
@@ -69,6 +75,10 @@ export default function Requests() {
                 setSpecies(speciesResult.value.species);
             }
 
+            if (breedResult.status === "fulfilled") {
+                setBreeds(breedResult.value.breeds);
+            }
+
             if (examResult.status === "fulfilled") {
                 setExams(examResult.value.exams);
             }
@@ -78,6 +88,7 @@ export default function Requests() {
                 clientResult,
                 medicalResult,
                 speciesResult,
+                breedResult,
                 examResult,
             ].filter(
                 (result): result is PromiseRejectedResult =>
@@ -118,6 +129,7 @@ export default function Requests() {
 
         return {
             species,
+            breeds,
             exams,
             patients: [],
             clients: clients.map((client) => ({
@@ -127,7 +139,7 @@ export default function Requests() {
             })),
             professionals,
         };
-    }, [clients, medics, species, exams]);
+    }, [clients, medics, species, breeds, exams]);
 
     const openCreate = () => {
         setEditingRequest(null);
@@ -210,15 +222,23 @@ export default function Requests() {
                     </div>
                 </div>
             ): (
-                <RequestsList requests={requests} busy={busy} onAdd={openCreate} onEdit={openEdit} onPrint={(request) => setPrintRequest(request)} onDelete={deleteRequests} onRefresh={() => void loadData()}/>
+                <RequestsList requests={requests} busy={busy} onAdd={openCreate} onEdit={openEdit} onPrint={(request) => setPrintRequest(request)} onResults={(request) => setResultsRequest(request)} onDelete={deleteRequests} onRefresh={() => void loadData()}/>
             )}
 
             {formOpen && (
-                <RequestForm request={editingRequest} catalogs={catalogs} clients={clients} clientsError={clientsError} medics={medics} saving={busy} onClose={closeForm} onSave={saveRequest}/>
+                <RequestForm request={editingRequest} catalogs={catalogs} clientsError={clientsError} saving={busy} onClose={closeForm} onSave={saveRequest}/>
             )}
 
             {printRequest && (
                 <RequestPrint request={printRequest} onClose={() => setPrintRequest(null)}/>
+            )}
+
+            {resultsRequest && (
+                <RequestResults
+                    request={resultsRequest}
+                    exams={catalogs.exams}
+                    onClose={() => setResultsRequest(null)}
+                />
             )}
         </section>
     )
