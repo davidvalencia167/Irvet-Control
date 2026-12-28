@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace Irvet\Requests;
+
 header("Content-Type: application/json; charset=utf-8");
 header("Access-Control-Allow-Credentials: true");
 header("Access-Control-Allow-Headers: Content-Type, Authorization");
