@@ -61,11 +61,24 @@ export default function Requests({ initialClients = [] }: RequestsProps) {
                 examApi.exams(),
             ]);
 
-            if (requestResult.status === "fulfilled") {
+            const loadErrors: string[] = [];
+
+            if (
+                requestResult.status === "fulfilled" &&
+                Array.isArray(requestResult.value?.requests)
+            ) {
                 setRequests(requestResult.value.requests);
+            } else {
+                const message = requestResult.status === "rejected"
+                    ? getErrorMessage(requestResult.reason)
+                    : "La API de solicitudes devolvió una respuesta inválida.";
+                loadErrors.push(`Solicitudes: ${message}`);
             }
 
-            if (clientResult.status === "fulfilled") {
+            if (
+                clientResult.status === "fulfilled" &&
+                Array.isArray(clientResult.value?.clients)
+            ) {
                 setClients((current) => {
                     const apiClients = clientResult.value.clients;
                     const clientsById = new Map(
@@ -75,14 +88,30 @@ export default function Requests({ initialClients = [] }: RequestsProps) {
                 });
                 setClientsError("");
             } else {
-                setClientsError(getErrorMessage(clientResult.reason));
+                const message = clientResult.status === "rejected"
+                    ? getErrorMessage(clientResult.reason)
+                    : "La API de clientes devolvió una respuesta inválida.";
+                setClientsError(message);
+                loadErrors.push(`Clientes: ${message}`);
             }
 
-            if (medicalResult.status === "fulfilled") {
+            if (
+                medicalResult.status === "fulfilled" &&
+                Array.isArray(medicalResult.value?.veterinarians)
+            ) {
                 setMedics(medicalResult.value.veterinarians);
+            } else {
+                loadErrors.push(
+                    `Profesionales: ${medicalResult.status === "rejected"
+                        ? getErrorMessage(medicalResult.reason)
+                        : "La API devolvió una respuesta inválida."}`,
+                );
             }
 
-            if (speciesResult.status === "fulfilled") {
+            if (
+                speciesResult.status === "fulfilled" &&
+                Array.isArray(speciesResult.value?.species)
+            ) {
                 const normalizedSpecies = speciesResult.value.species.map((item) => ({
                     id: item.id,
                     name: item.nombre,
@@ -97,38 +126,42 @@ export default function Requests({ initialClients = [] }: RequestsProps) {
                         : "",
                 );
             } else {
-                setSpeciesError(getErrorMessage(speciesResult.reason));
+                const message = speciesResult.status === "rejected"
+                    ? getErrorMessage(speciesResult.reason)
+                    : "La API de especies devolvió una respuesta inválida.";
+                setSpeciesError(message);
+                loadErrors.push(`Especies: ${message}`);
             }
 
-            if (breedResult.status === "fulfilled") {
+            if (
+                breedResult.status === "fulfilled" &&
+                Array.isArray(breedResult.value?.breeds)
+            ) {
                 setBreeds(breedResult.value.breeds);
-            }
-
-            if (examResult.status === "fulfilled") {
-                setExams(examResult.value.exams);
-            }
-
-            const rejected = [
-                requestResult,
-                clientResult,
-                medicalResult,
-                speciesResult,
-                breedResult,
-                examResult,
-            ].filter(
-                (result): result is PromiseRejectedResult =>
-                    result.status === "rejected",
-            );
-
-            if (rejected.length > 0) {
-                setNotice(
-                    `No se pudieron cargar todos los datos: ${getErrorMessage(
-                    rejected[0].reason,
-                )}`
-                );
             } else {
-                setNotice("");
+                loadErrors.push(
+                    `Razas: ${breedResult.status === "rejected"
+                        ? getErrorMessage(breedResult.reason)
+                        : "La API devolvió una respuesta inválida."}`,
+                );
             }
+
+            if (
+                examResult.status === "fulfilled" &&
+                Array.isArray(examResult.value?.exams)
+            ) {
+                setExams(examResult.value.exams);
+            } else {
+                loadErrors.push(
+                    `Exámenes: ${examResult.status === "rejected"
+                        ? getErrorMessage(examResult.reason)
+                        : "La API devolvió una respuesta inválida."}`,
+                );
+            }
+
+            setNotice(loadErrors.length > 0
+                ? `No se pudieron cargar todos los datos: ${loadErrors.join(" ")}`
+                : "");
         } catch (error) {
             setNotice(
                 `No se pudieron cargar las solicitudes: ${getErrorMessage(error)}`,
