@@ -4,8 +4,17 @@ import { request } from "./resources";
 
 
 export const requestApi = {
-    list(): Promise<RequestListResponse> {
-        return request<RequestListResponse>("/requests.php");
+    list(params?: {
+        page?: number;
+        pageSize?: number;
+        search?: string;
+    }): Promise<RequestListResponse> {
+        const query = new URLSearchParams();
+        if (params?.page) query.set("page", String(params.page));
+        if (params?.pageSize) query.set("pageSize", String(params.pageSize));
+        if (params?.search) query.set("search", params.search);
+        const suffix = query.size > 0 ? `?${query.toString()}` : "";
+        return request<RequestListResponse>(`/requests.php${suffix}`);
     },
 
     get(id: string): Promise<{ request: LaboratoryRequest }> {
@@ -31,6 +40,13 @@ export const requestApi = {
         return request<RequestDeleteResponse>("/requests.php", {
             method: "DELETE",
             body: JSON.stringify({ id }),
+        });
+    },
+
+    setLocked(id: string, isLocked: boolean): Promise<{ request: LaboratoryRequest; message: string }> {
+        return request<{ request: LaboratoryRequest; message: string }>("/requests.php", {
+            method: "PATCH",
+            body: JSON.stringify({ id, isLocked }),
         });
     },
 

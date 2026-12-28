@@ -151,7 +151,7 @@ function requestResultPayload(array $body): array
 function validateRequestResults(PDO $pdo, string $requestId, ?array $data): void
 {
     $requestStatement = $pdo->prepare(
-        "SELECT id, code
+        "SELECT id, code, is_locked
          FROM laboratory_requests
          WHERE id = :request_id
          LIMIT 1",
@@ -160,6 +160,9 @@ function validateRequestResults(PDO $pdo, string $requestId, ?array $data): void
     $request = $requestStatement->fetch(PDO::FETCH_ASSOC);
     if (!$request) {
         requestResultError(404, "No se encontró la solicitud.");
+    }
+    if ($data !== null && (bool) $request["is_locked"]) {
+        requestResultError(423, "La solicitud está bloqueada y no admite modificaciones.");
     }
     if ($data !== null && (string) $request["code"] !== $data["caseCode"]) {
         requestResultError(409, "El código de caso no coincide con la solicitud.");
@@ -318,6 +321,12 @@ try {
         "version" => $version,
         "request_id" => $data["requestId"],
     ]);
+    $requestStatusStatement = $pdo->prepare(
+        "UPDATE laboratory_requests
+         SET status = CASE WHEN status = 'Pendiente' THEN 'En proceso' ELSE status END
+         WHERE id = :request_id",
+    );
+    $requestStatusStatement->execute(["request_id" => $data["requestId"]]);
     $pdo->commit();
 
     $result = [

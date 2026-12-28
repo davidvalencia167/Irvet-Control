@@ -175,7 +175,7 @@ export default function RequestResults({ request, exams, onClose }: RequestResul
     const initialData = useMemo(() => buildInitialData(request, exams), [request, exams]);
     const groups = useMemo(() => makePatientExamGroups(request, exams), [request, exams]);
     const historicalVersion = history.find((item) => String(item.version) === viewVersion);
-    const readOnly = viewVersion !== "current";
+    const readOnly = viewVersion !== "current" || Boolean(request.isLocked);
     const displayData = historicalVersion?.data ?? data;
 
     useEffect(() => {

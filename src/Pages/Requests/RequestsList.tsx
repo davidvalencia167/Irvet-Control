@@ -152,6 +152,13 @@ export default function RequestsList({requests, busy, onAdd, onEdit, onPrint, on
         return "bg-amber-100 text-amber-700";
     };
 
+    const rowStyle = (request: LaboratoryRequest) => {
+        if (request.status === "Anulada") return "bg-rose-50";
+        if (request.status === "En proceso") return "bg-yellow-100";
+        if (request.status === "Pendiente") return "bg-yellow-50";
+        return "";
+    };
+
     const changeSort = (column: SortColumn) => {
         if (sortColumn === column) {
             setSortDirection((current) => current === "asc" ? "desc" : "asc");
@@ -245,7 +252,7 @@ export default function RequestsList({requests, busy, onAdd, onEdit, onPrint, on
 
                         <tbody>
                             {visibleRequests.map((request) => (
-                                <tr key={request.id} onDoubleClick={() => onEdit(request)} className="cursor-pointer border-b border-slate-100 text-sm text-[#24324A] hover:bg-sky-50/40">
+                                <tr key={request.id} onDoubleClick={() => onEdit(request)} className={`cursor-pointer border-b border-slate-100 text-sm text-[#24324A] hover:brightness-[0.98] ${rowStyle(request)}`}>
                                     <td className="px-3 py-3">
                                         <input type="checkbox" checked={selectedIds.includes(request.id)} onChange={(event) => setSelectedIds((current) => event.target.checked ? [...current, request.id] : current.filter((id) => id !== request.id))} />
                                     </td>

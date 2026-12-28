@@ -14,6 +14,7 @@ interface RequestFormProps {
     saving: boolean;
     onClose: () => void;
     onSave: (payload: LaboratoryRequestWritePayload) => Promise<void>;
+    onLock?: (request: LaboratoryRequest, isLocked: boolean) => Promise<void>;
 }
 
 interface RequestFormState {
@@ -113,7 +114,7 @@ function getErrorMessage(error: unknown): string {
         : "Ocurrió un error inesperado.";
 }
 
-export default function RequestForm({request, catalogs, clientsError, saving, onClose, onSave}: RequestFormProps) {
+export default function RequestForm({request, catalogs, clientsError, saving, onClose, onSave, onLock}: RequestFormProps) {
     const [form, setForm] = useState<RequestFormState>(() => initialState(request));
     const [error, setError] = useState("");
     const [importWarning, setImportWarning] = useState("");
@@ -359,6 +360,11 @@ export default function RequestForm({request, catalogs, clientsError, saving, on
   ) => {
     event.preventDefault();
     setError("");
+
+    if (request?.isLocked) {
+      setError("La solicitud está bloqueada y no puede modificarse.");
+      return;
+    }
 
     if (!validate()) return;
 
@@ -991,9 +997,24 @@ export default function RequestForm({request, catalogs, clientsError, saving, on
           </div>
 
           <footer className="flex shrink-0 justify-end border-t border-slate-200 bg-white px-5 py-4 sm:px-7">
+            {request && onLock && (
+              <button
+                type="button"
+                onClick={() => void onLock(request, !request.isLocked)}
+                disabled={saving}
+                className="mr-auto rounded-xl border border-[#1B2B4B] px-5 py-2.5 text-sm font-extrabold text-[#1B2B4B] disabled:opacity-50"
+              >
+                {request.isLocked ? "DESBLOQUEAR" : "BLOQUEAR"}
+              </button>
+            )}
+            {request?.isLocked && (
+              <span className="mr-3 self-center rounded-lg bg-amber-100 px-3 py-2 text-xs font-bold text-amber-800">
+                Solicitud bloqueada
+              </span>
+            )}
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || Boolean(request?.isLocked)}
               className="rounded-xl bg-[#2BB5C3] px-7 py-2.5 text-sm font-extrabold text-white shadow-lg shadow-[#2BB5C3]/20 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {saving ? "GUARDANDO..." : "GUARDAR"}

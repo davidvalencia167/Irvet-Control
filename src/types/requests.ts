@@ -115,6 +115,10 @@ export interface LaboratoryRequest {
     createdByName: string;
     updatedById: string;
     updatedByName: string;
+    isLocked?: boolean;
+    lockedAt?: string;
+    lockedById?: string;
+    lockedByName?: string;
 }
 
 export type LaboratoryRequestWritePayload = Omit<
@@ -129,6 +133,10 @@ export type LaboratoryRequestWritePayload = Omit<
     | "createdByName"
     | "updatedById"
     | "updatedByName"
+    | "isLocked"
+    | "lockedAt"
+    | "lockedById"
+    | "lockedByName"
 >;
 
 export interface RequestListResponse {

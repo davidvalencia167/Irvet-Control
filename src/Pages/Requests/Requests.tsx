@@ -208,6 +208,30 @@ export default function Requests() {
         }
     };
 
+    const setRequestLocked = async (
+        request: LaboratoryRequest,
+        isLocked: boolean,
+    ) => {
+        setBusy(true);
+        try {
+            await requestApi.setLocked(request.id, isLocked);
+            await loadData(false);
+            setEditingRequest(null);
+            setFormOpen(false);
+            setNotice(
+                isLocked
+                    ? "Solicitud bloqueada correctamente."
+                    : "Solicitud desbloqueada correctamente.",
+            );
+        } catch (error) {
+            setNotice(
+                `No se pudo cambiar el bloqueo: ${getErrorMessage(error)}`,
+            );
+        } finally {
+            setBusy(false);
+        }
+    };
+
     return(
         <section className="space-y-4">
             {notice && (
@@ -226,7 +250,15 @@ export default function Requests() {
             )}
 
             {formOpen && (
-                <RequestForm request={editingRequest} catalogs={catalogs} clientsError={clientsError} saving={busy} onClose={closeForm} onSave={saveRequest}/>
+                <RequestForm
+                    request={editingRequest}
+                    catalogs={catalogs}
+                    clientsError={clientsError}
+                    saving={busy}
+                    onClose={closeForm}
+                    onSave={saveRequest}
+                    onLock={setRequestLocked}
+                />
             )}
 
             {printRequest && (
