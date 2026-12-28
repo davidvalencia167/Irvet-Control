@@ -450,7 +450,7 @@ if (authLoading) {
   };
 
   const handleDeleteCliente = async (id: string) => {
-    await api.toggleClient(id, "Inactivo");
+    await api.deleteClient(id);
     const result = await api.clients();
     setClientes(result.clients);
   };
