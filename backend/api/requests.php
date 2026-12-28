@@ -35,7 +35,7 @@ function requestBody(): array
     return $body;
 }
 
-function uuid(): string
+function laboratoryRequestUuid(): string
 {
     $bytes = random_bytes(16);
     $bytes[6] = chr((ord($bytes[6]) & 0x0f) | 0x40);
@@ -148,7 +148,7 @@ function validatePayload(array $body): array
             }
             $examKeys[$examId] = true;
             $normalizedExams[] = [
-                "id" => listValue($exam, "id") ?: uuid(),
+                "id" => listValue($exam, "id") ?: laboratoryRequestUuid(),
                 "examId" => $examId,
                 "name" => listValue($exam, "name"),
                 "sampleType" => listValue($exam, "sampleType") ?: $sampleType,
@@ -160,7 +160,7 @@ function validatePayload(array $body): array
         }
 
         $normalizedPatients[] = [
-            "id" => $id ?: uuid(),
+            "id" => $id ?: laboratoryRequestUuid(),
             "number" => (string) ($index + 1),
             "identification" => $identification,
             "chip" => $chip,
@@ -257,7 +257,7 @@ function auditRequest(
          VALUES (:id, :request_id, :version, :user_id, :user_name, :change_name, :previous_value, :new_value)"
     );
     $statement->execute([
-        "id" => uuid(),
+        "id" => laboratoryRequestUuid(),
         "request_id" => $requestId,
         "version" => $version,
         "user_id" => userValue($user, ["id", "user_id", "usuario_id"]),
@@ -501,7 +501,7 @@ function replaceRequestRelations(PDO $pdo, string $requestId, array $patients): 
             }
 
             $pdo->beginTransaction();
-            $requestId = uuid();
+            $requestId = laboratoryRequestUuid();
             $code = "";
             $previous = null;
             $version = 1;
