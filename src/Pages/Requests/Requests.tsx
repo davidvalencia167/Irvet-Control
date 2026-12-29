@@ -44,6 +44,8 @@ export default function Requests({ initialClients = [] }: RequestsProps) {
     const loadData = useCallback(async (showSpinner = true) => {
         if (showSpinner) setLoading(true);
 
+        let requestLoadError = "";
+
         try {
             const [
                 requestResult,
@@ -72,6 +74,7 @@ export default function Requests({ initialClients = [] }: RequestsProps) {
                 const message = requestResult.status === "rejected"
                     ? getErrorMessage(requestResult.reason)
                     : "La API de solicitudes devolvió una respuesta inválida.";
+                requestLoadError = message;
                 loadErrors.push(`Solicitudes: ${message}`);
             }
 
@@ -162,10 +165,11 @@ export default function Requests({ initialClients = [] }: RequestsProps) {
             setNotice(loadErrors.length > 0
                 ? `No se pudieron cargar todos los datos: ${loadErrors.join(" ")}`
                 : "");
+            return requestLoadError;
         } catch (error) {
-            setNotice(
-                `No se pudieron cargar las solicitudes: ${getErrorMessage(error)}`,
-            );
+            requestLoadError = getErrorMessage(error);
+            setNotice(`No se pudieron cargar las solicitudes: ${requestLoadError}`);
+            return requestLoadError;
         } finally {
             if (showSpinner) setLoading(false);
         }
@@ -233,15 +237,22 @@ export default function Requests({ initialClients = [] }: RequestsProps) {
         setBusy(true);
 
         try {
-            await requestApi.save(payload, editingRequest?.id);
-            await loadData(false);
+            const saved = await requestApi.save(payload, editingRequest?.id);
+            const requestLoadError = await loadData(false);
+            const savedRequest = saved?.request;
+            if (savedRequest?.id) {
+                setRequests((current) => [
+                    savedRequest,
+                    ...current.filter((item) => item.id !== savedRequest.id),
+                ]);
+            }
             setFormOpen(false);
             setEditingRequest(null);
-            setNotice(
-                editingRequest
-                  ? "Solicitud actualizada correctamente."
-                  : "Solicitud creada correctamente.",
-            );
+            setNotice(requestLoadError
+                ? `${saved?.message || "La solicitud se guardó correctamente."} No se pudo actualizar el listado: ${requestLoadError}`
+                : saved?.message || (editingRequest
+                    ? "Solicitud actualizada correctamente."
+                    : "Solicitud creada correctamente."));
         } catch (error) {
             setNotice(`No se pudo guardar la solicitud: ${getErrorMessage(error)}`);
             throw error;

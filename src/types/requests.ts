@@ -145,8 +145,8 @@ export interface RequestListResponse {
 }
 
 export interface RequestSaveResponse {
-    request: LaboratoryRequest;
-    message: string;
+    request?: LaboratoryRequest;
+    message?: string;
 }
 
 export interface RequestDeleteResponse {

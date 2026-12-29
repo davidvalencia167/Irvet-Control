@@ -207,8 +207,14 @@ export default function RequestPatients({patients, species, breeds, exams, onCha
                                     </td>
 
                                     <td className="px-2 py-2">
-                                        <select value={patient.breed} onChange={(event) => updatePatient(patient.id, {breed: event.target.value})} className={INPUT_CLASS}>
-                                            <option value="">Seleccione</option>
+                                        <select value={patient.breed} onChange={(event) => updatePatient(patient.id, {breed: event.target.value})} disabled={!patient.speciesId} className={`${INPUT_CLASS} disabled:cursor-not-allowed disabled:opacity-60`}>
+                                            <option value="">
+                                                {!patient.speciesId
+                                                    ? "Seleccione primero una especie"
+                                                    : breeds.some((breed) => breed.especieId === patient.speciesId)
+                                                        ? "Seleccione una raza"
+                                                        : "No hay razas para esta especie"}
+                                            </option>
                                             {patient.breed && !breeds.some((breed) => breed.especieId === patient.speciesId && breed.nombre === patient.breed) && (
                                                 <option value={patient.breed}>{patient.breed} (sin catálogo)</option>
                                             )}
