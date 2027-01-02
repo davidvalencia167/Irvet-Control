@@ -102,7 +102,9 @@ function getLabOrderRows(order: Orden): LabOrderRow[] {
       suggested: 0,
     };
     row.mascotas.push(pet);
-    row.exams.push(...pet.servicios.map((service) => service.descripcion).filter(Boolean));
+    row.exams.push(...pet.servicios.flatMap((service) =>
+      service.incluye?.length ? service.incluye : [service.descripcion],
+    ).filter(Boolean));
     row.suggested += calculatePetServicesTotal(pet.servicios);
     grouped.set(key, row);
   });

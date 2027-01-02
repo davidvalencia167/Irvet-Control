@@ -98,7 +98,10 @@ export function ViewOrderModal({orden, onClose, onEdit}: {orden: Orden; onClose:
                                 <p className="text-[10px] font-bold text-[#6B7A99] uppercase tracking-wider mb-2">Servicios / Exámenes ({pet.servicios.length})</p>
                                 {pet.servicios.map((servicio) => (
                                   <div key={servicio.id} className="flex justify-between gap-3 text-[11px] py-1 border-b border-[rgba(27,43,75,0.04)] last:border-0">
-                                    <span className="text-[#1B2B4B]">{servicio.tipo} · {servicio.descripcion}</span>
+                                    <span className="text-[#1B2B4B]">
+                                      {servicio.tipo} · {servicio.descripcion}
+                                      {servicio.incluye?.length ? <span className="block text-[10px] text-[#6B7A99]">Incluye: {servicio.incluye.join(", ")}</span> : null}
+                                    </span>
                                     <span className="font-bold text-[#1B2B4B]">${servicio.precio.toLocaleString("es-CO")}</span>
                                   </div>
                                 ))}

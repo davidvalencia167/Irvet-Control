@@ -5,6 +5,7 @@ export interface ServicioOrden {
     categoria: string;
     precio: number;
     cantidad: number;
+    incluye?: string[];
 }
 
 export interface PetEntry {

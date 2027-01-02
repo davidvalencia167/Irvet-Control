@@ -509,6 +509,7 @@ if (authLoading) {
         onSelectModule={(moduleKey) => setActiveModule(moduleKey as ModuleKey)}
         sidebarItems={visibleSidebarItems}
         userName={authUser.nombre}
+        userRole={authUser.rol}
         onLogout={handleAuthLogout}
       >
         <DashboardAdmin
@@ -534,6 +535,7 @@ if (authLoading) {
         onSelectModule={(moduleKey) => setActiveModule(moduleKey as ModuleKey)}
         sidebarItems={visibleSidebarItems}
         userName={authUser.nombre}
+        userRole={authUser.rol}
         onLogout={handleAuthLogout}
       >
         <Pendings ordenes={ordenes} onOrdenesChange={setOrdenes} />
@@ -551,6 +553,7 @@ if (authLoading) {
           onSelectModule={(modulekey) => setActiveModule(modulekey as ModuleKey)}
           sidebarItems={visibleSidebarItems}
           userName={authUser.nombre}
+          userRole={authUser.rol}
           onLogout={handleAuthLogout}
           >
             <Combos
@@ -574,6 +577,7 @@ if (authLoading) {
         onSelectModule={(moduleKey) => setActiveModule(moduleKey as ModuleKey)}
         sidebarItems={visibleSidebarItems}
         userName={authUser.nombre}
+        userRole={authUser.rol}
         onLogout={handleAuthLogout}
       >
         <Clients clientes={clientes} onSave={handleSaveCliente} onToggle={handleToggleCliente} onDelete={handleDeleteCliente} />
@@ -591,6 +595,7 @@ if (authLoading) {
         onSelectModule={(moduleKey) => setActiveModule(moduleKey as ModuleKey)}
         sidebarItems={visibleSidebarItems}
         userName={authUser.nombre}
+        userRole={authUser.rol}
         onLogout={handleAuthLogout}
       >
         <ServiceCatalog
@@ -613,6 +618,7 @@ if (authLoading) {
         onSelectModule={(moduleKey) => setActiveModule(moduleKey as ModuleKey)}
         sidebarItems={visibleSidebarItems}
         userName={authUser.nombre}
+        userRole={authUser.rol}
         onLogout={handleAuthLogout}
       >
         <Veterinary medicos={medicos} onSave={handleSaveMedico} onToggle={handleToggleMedico} />
@@ -630,6 +636,7 @@ if (authLoading) {
         onSelectModule={(moduleKey) => setActiveModule(moduleKey as ModuleKey)}
         sidebarItems={visibleSidebarItems}
         userName={authUser.nombre}
+        userRole={authUser.rol}
         onLogout={handleAuthLogout}
       >
         <Manager
@@ -653,6 +660,7 @@ if (authLoading) {
         }
         sidebarItems={visibleSidebarItems}
         userName={authUser.nombre}
+        userRole={authUser.rol}
         onLogout={handleAuthLogout}
       >
         <Tasks
@@ -678,6 +686,7 @@ if (authLoading) {
         onSelectModule={(moduleKey) => setActiveModule(moduleKey as ModuleKey)}
         sidebarItems={visibleSidebarItems}
         userName={authUser.nombre}
+        userRole={authUser.rol}
         onLogout={handleAuthLogout}
       >
         <Suspense
@@ -711,6 +720,7 @@ if (authLoading) {
       }
       sidebarItems={visibleSidebarItems}
       userName={authUser.nombre}
+      userRole={authUser.rol}
       onLogout={handleAuthLogout}
     >
       <Breeds />
@@ -730,6 +740,7 @@ if (authLoading) {
       }
       sidebarItems={visibleSidebarItems}
       userName={authUser.nombre}
+      userRole={authUser.rol}
       onLogout={handleAuthLogout}
     >
       <Requests initialClients={clientes} />
@@ -747,6 +758,7 @@ if (authLoading) {
         onSelectModule={(moduleKey) => setActiveModule(moduleKey as ModuleKey)}
         sidebarItems={visibleSidebarItems}
         userName={authUser.nombre}
+        userRole={authUser.rol}
         onLogout={handleAuthLogout}
       >
         <Parameters />
@@ -764,6 +776,7 @@ if (authLoading) {
         onSelectModule={(moduleKey) => setActiveModule(moduleKey as ModuleKey)}
         sidebarItems={visibleSidebarItems}
         userName={authUser.nombre}
+        userRole={authUser.rol}
         onLogout={handleAuthLogout}
       >
         <Exams />
@@ -777,11 +790,13 @@ if (authLoading) {
       onSelectModule={(moduleKey) => setActiveModule(moduleKey as ModuleKey)}
       sidebarItems={visibleSidebarItems}
       catalogo={catalogo}
+      combos={combos}
       ordenes={ordenes}
       responsables={responsables}
       tasks={tasks}
       onOrdenesChange={setOrdenes}
       userName={authUser.nombre}
+      userRole={authUser.rol}
       onLogout={handleAuthLogout}
     />
   );

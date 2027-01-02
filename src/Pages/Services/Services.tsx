@@ -9,7 +9,7 @@ import {
 } from "../../Components/Modals/Modals";
 import ServiceHistory from "../../Components/ServiceHistory/ServiceHistory";
 import type { SidebarItem } from "../../Components/Slidebar/Slidebar";
-import type { ServicioCatalogo } from "../../constants/services";
+import type { ComboCatalogo, ServicioCatalogo } from "../../constants/services";
 import type { DailyTask } from "../../types/tasks";
 import { api } from "../../api/resources";
 import { calculatePaymentSummary } from "../../utils/payment";
@@ -23,6 +23,8 @@ interface ServicesProps {
   onLogout?: () => void;
   sidebarItems?: SidebarItem[];
   catalogo: Record<string, ServicioCatalogo[]>;
+  combos: ComboCatalogo[];
+  userRole?: string;
   ordenes: Orden[];
   responsables: Responsable[];
   tasks: DailyTask[];
@@ -109,7 +111,10 @@ function normalizePetAges(form: FormOrden): FormOrden {
       const edadAnios = pet.edadAnios.trim() || "0";
       const edadMeses = pet.edadMeses.trim() || "0";
       const uniqueServices = new Map(
-        pet.servicios.map((service) => [service.descripcion.trim().toLocaleLowerCase(), service]),
+        pet.servicios.map((service) => [
+          `${service.tipo}:${service.descripcion.trim().toLocaleLowerCase()}`,
+          service,
+        ]),
       );
 
       return {
@@ -130,6 +135,8 @@ export default function Services({
   onLogout,
   sidebarItems,
   catalogo,
+  combos,
+  userRole,
   ordenes,
   responsables,
   tasks,
@@ -470,6 +477,7 @@ export default function Services({
         onSelectModule={onSelectModule}
         sidebarItems={sidebarItems}
         userName={userName}
+        userRole={userRole}
         onLogout={onLogout}
       >
         <div ref={formRef}>
@@ -485,6 +493,8 @@ export default function Services({
             initialTab={initialTab}
             errors={errors}
             catalogo={catalogo}
+            combos={combos}
+            currentUser={userName ?? ""}
             onSave={handleSave}
             onRegisterPayment={registerLabPayment}
             onClear={handleNewOrder}

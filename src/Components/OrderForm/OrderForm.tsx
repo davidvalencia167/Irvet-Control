@@ -3,7 +3,7 @@ import type { CourierExpense, FormOrden, Orden, PaymentRow, PetEntry, Responsabl
 import { AlertCircle, ChevronDown, ChevronUp, Clock, Plus, RefreshCw, Save, Trash2, X } from "lucide-react";
 import { CLIENTES, DOMICILIARIOS, EMPTY_FORM, IC, MEDIOS_PAGO, newPet, RESPONSABLES } from "../../constants";
 import { BREEDS_BY_SPECIES, SPECIES } from "../../constants/breeds";
-import { calculatePetServicesTotal, type ServicioCatalogo } from "../../constants/services";
+import { calculatePetServicesTotal, type ComboCatalogo, type ServicioCatalogo } from "../../constants/services";
 import { calculatePaymentSummary } from "../../utils/payment";
 import CourierPaymentsSummary from "./CourierPaymentsSummary";
 import { formatResponsableNames } from "../../utils/responsables";
@@ -90,8 +90,11 @@ const TABS = [
   { id: "observaciones", emoji: "📝", label: "Observaciones" },
 ];
 
-function PetCard({ pet, index, catalogo, medico, onChange, onMedicoChange, onRemove, canRemove, shouldAutoFocus }: {
+type ServicioSeleccionable = ServicioCatalogo & { incluye?: string[] };
+
+function PetCard({ pet, index, catalogo, combos, medico, onChange, onMedicoChange, onRemove, canRemove, shouldAutoFocus }: {
   pet: PetEntry; index: number; catalogo: Record<string, ServicioCatalogo[]>;
+  combos: ComboCatalogo[];
   medico: { nombre: string; matricula: string };
   onChange: (id: string, patch: Partial<PetEntry>) => void;
   onMedicoChange: (patch: { nombreMedico?: string; matriculaMedico?: string }) => void;
@@ -103,9 +106,27 @@ function PetCard({ pet, index, catalogo, medico, onChange, onMedicoChange, onRem
   const cardRef = useRef<HTMLDivElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const breeds = BREEDS_BY_SPECIES[pet.especie] ?? [];
-  const tipos = Object.keys(catalogo).filter((type) => type !== "Paquete" && type !== "Paquetes");
+  const tipos = [
+    ...Object.keys(catalogo).filter((type) => type !== "Paquete" && type !== "Paquetes"),
+    ...(combos.length > 0 ? ["Combos"] : []),
+  ];
   const [tipo, setTipo] = useState("");
-  const available = useMemo(() => (tipo ? catalogo[tipo] ?? [] : []).filter(s => `${s.nombre} ${s.categoria}`.toLowerCase().includes(search.toLowerCase())), [catalogo, tipo, search]);
+  const available = useMemo<ServicioSeleccionable[]>(() => {
+    const services: ServicioSeleccionable[] = tipo === "Combos"
+      ? combos.map((combo) => ({
+          categoria: "Combo",
+          nombre: combo.nombre,
+          precio: combo.precio,
+          incluye: combo.servicios.map((service) => service.nombre),
+        }))
+      : catalogo[tipo] ?? [];
+    const query = search.trim().toLocaleLowerCase();
+    return services.filter((service) =>
+      `${service.nombre} ${service.categoria} ${service.incluye?.join(" ") ?? ""}`
+        .toLocaleLowerCase()
+        .includes(query),
+    );
+  }, [catalogo, combos, tipo, search]);
 
   const update = (patch: Partial<PetEntry>) => onChange(pet.id, patch);
 
@@ -118,11 +139,19 @@ function PetCard({ pet, index, catalogo, medico, onChange, onMedicoChange, onRem
     return () => window.cancelAnimationFrame(frame);
   }, [shouldAutoFocus]);
 
-  const toggleService = (service: ServicioCatalogo) => {
-    const exists = pet.servicios.some(s => s.descripcion === service.nombre);
+  const toggleService = (service: ServicioSeleccionable) => {
+    const exists = pet.servicios.some(s => s.tipo === tipo && s.descripcion === service.nombre);
     const servicios = exists
-      ? pet.servicios.filter(s => s.descripcion !== service.nombre)
-      : [...pet.servicios, { id: crypto.randomUUID(), tipo, descripcion: service.nombre, categoria: service.categoria, precio: service.precio, cantidad: 1 }];
+      ? pet.servicios.filter(s => s.tipo !== tipo || s.descripcion !== service.nombre)
+      : [...pet.servicios, {
+          id: crypto.randomUUID(),
+          tipo,
+          descripcion: service.nombre,
+          categoria: service.categoria,
+          precio: service.precio,
+          cantidad: 1,
+          ...(service.incluye ? { incluye: service.incluye } : {}),
+        }];
     update({ servicios });
   };
 
@@ -177,8 +206,8 @@ function PetCard({ pet, index, catalogo, medico, onChange, onMedicoChange, onRem
           <div><Label text="Tipo de servicio"/><select value={tipo} onChange={e => {setTipo(e.target.value); setSearch("")}} className={IC}><option value="">Seleccionar tipo...</option>{tipos.map(t => <option key={t}>{t}</option>)}</select></div>
           <div className="sm:col-span-2"><Label text="Buscar descripción"/><input value={search} onChange={e => setSearch(e.target.value)} disabled={!tipo} placeholder="Buscar examen..." className={`${IC} disabled:opacity-50`}/></div>
         </div>
-        {tipo && <div className="max-h-36 overflow-y-auto space-y-2 rounded-xl bg-[#F8FAFC] p-3">{available.map(service => <label key={`${service.categoria}-${service.nombre}`} className="flex items-start gap-2 text-[12px] cursor-pointer"><input type="checkbox" checked={pet.servicios.some(s => s.descripcion === service.nombre)} onChange={() => toggleService(service)} className="mt-0.5 accent-[#2BB5C3]"/><span><span className="font-semibold">{service.nombre}</span> <span className="text-[#6B7A99]">({service.categoria}) · ${service.precio.toLocaleString("es-CO")}</span></span></label>)}</div>}
-        {pet.servicios.length > 0 && <div className="mt-3 space-y-1.5">{pet.servicios.map(s => <div key={s.id} className="flex items-start justify-between gap-2 text-[11px] bg-white border border-[rgba(27,43,75,0.06)] rounded-lg px-3 py-2"><span className="min-w-0 wrap-break-word"><b>{s.tipo}</b> · {s.descripcion}</span><span className="font-bold shrink-0">${s.precio.toLocaleString("es-CO")}</span></div>)}<div className="flex items-center justify-between border-t border-[rgba(27,43,75,0.1)] pt-2 text-[12px] font-extrabold text-[#1B2B4B]"><span>Total de esta mascota</span><span>${calculatePetServicesTotal(pet.servicios).toLocaleString("es-CO")}</span></div></div>}
+        {tipo && <div className="max-h-36 overflow-y-auto space-y-2 rounded-xl bg-[#F8FAFC] p-3">{available.map(service => <label key={`${service.categoria}-${service.nombre}`} className="flex items-start gap-2 text-[12px] cursor-pointer"><input type="checkbox" checked={pet.servicios.some(s => s.tipo === tipo && s.descripcion === service.nombre)} onChange={() => toggleService(service)} className="mt-0.5 accent-[#2BB5C3]"/><span><span className="font-semibold">{service.nombre}</span> <span className="text-[#6B7A99]">({service.categoria}){service.incluye?.length ? ` · Incluye: ${service.incluye.join(", ")}` : ""} · $${service.precio.toLocaleString("es-CO")}</span></span></label>)}</div>}
+        {pet.servicios.length > 0 && <div className="mt-3 space-y-1.5">{pet.servicios.map(s => <div key={s.id} className="flex items-start justify-between gap-2 text-[11px] bg-white border border-[rgba(27,43,75,0.06)] rounded-lg px-3 py-2"><span className="min-w-0 wrap-break-word"><b>{s.tipo}</b> · {s.descripcion}{s.incluye?.length ? <span className="block text-[10px] text-[#6B7A99]">Incluye: {s.incluye.join(", ")}</span> : null}</span><span className="font-bold shrink-0">${s.precio.toLocaleString("es-CO")}</span></div>)}<div className="flex items-center justify-between border-t border-[rgba(27,43,75,0.1)] pt-2 text-[12px] font-extrabold text-[#1B2B4B]"><span>Total de esta mascota</span><span>${calculatePetServicesTotal(pet.servicios).toLocaleString("es-CO")}</span></div></div>}
       </div>
 
     </div>}
@@ -270,7 +299,7 @@ function PaymentBlock({
   );
 }
 
-interface OrderFormProps { editingId: string | null; initialForm?: FormOrden; initialTab?: "general" | "mascotas"; errors: Record<string,string>; catalogo: Record<string,ServicioCatalogo[]>; ordenes: Orden[]; responsables: Responsable[]; saving: boolean; onSave: (form: FormOrden, finalize?: boolean) => void; onRegisterPayment: (orderId: string, petId: string, numeroOrden: string, method: string, amount: number) => Promise<void>; onClear: () => void; onCancelEdit: () => void; }
+interface OrderFormProps { editingId: string | null; initialForm?: FormOrden; initialTab?: "general" | "mascotas"; errors: Record<string,string>; catalogo: Record<string,ServicioCatalogo[]>; combos: ComboCatalogo[]; currentUser: string; ordenes: Orden[]; responsables: Responsable[]; saving: boolean; onSave: (form: FormOrden, finalize?: boolean) => void; onRegisterPayment: (orderId: string, petId: string, numeroOrden: string, method: string, amount: number) => Promise<void>; onClear: () => void; onCancelEdit: () => void; }
 
 function removeLegacyCallTime(form: FormOrden): FormOrden {
   const cleaned = { ...form } as FormOrden & { horaLlamada?: unknown };
@@ -278,10 +307,14 @@ function removeLegacyCallTime(form: FormOrden): FormOrden {
   return cleaned;
 }
 
-export default function OrderForm({ editingId, initialForm, initialTab = "general", errors, catalogo, ordenes, responsables, saving, onSave, onRegisterPayment, onClear, onCancelEdit }: OrderFormProps) {
+export default function OrderForm({ editingId, initialForm, initialTab = "general", errors, catalogo, combos, currentUser, ordenes, responsables, saving, onSave, onRegisterPayment, onClear, onCancelEdit }: OrderFormProps) {
   const [activeTab, setActiveTab] = useState<string>(initialTab);
   const [focusPetId, setFocusPetId] = useState<string | null>(null);
-  const [form, setForm] = useState<FormOrden>(() => initialForm ? { ...removeLegacyCallTime(initialForm), mascotas: initialForm.mascotas.map(p => ({...p, servicios: p.servicios ?? []})), pagos: initialForm.pagos ?? [] } : EMPTY_FORM());
+  const createEmptyForm = () => {
+    const form = EMPTY_FORM();
+    return currentUser ? { ...form, responsable: currentUser } : form;
+  };
+  const [form, setForm] = useState<FormOrden>(() => initialForm ? { ...removeLegacyCallTime(initialForm), mascotas: initialForm.mascotas.map(p => ({...p, servicios: p.servicios ?? []})), pagos: initialForm.pagos ?? [] } : createEmptyForm());
   const completing = Boolean(editingId);
   const formattedResponsables = useMemo(() => formatResponsableNames(responsables), [responsables]);
   const upd = <K extends keyof FormOrden>(k: K, v: FormOrden[K]) => setForm(f => ({...f,[k]:v}));
@@ -329,7 +362,7 @@ export default function OrderForm({ editingId, initialForm, initialTab = "genera
     mascotas: f.mascotas.filter(p => p.id !== id),
     pagos: f.pagos.filter(p => p.mascotaId !== id),
   }));
-  const clear = () => { setForm(EMPTY_FORM()); setFocusPetId(null); setActiveTab("general"); onClear(); };
+  const clear = () => { setForm(createEmptyForm()); setFocusPetId(null); setActiveTab("general"); onClear(); };
 
   const tabHasError = (id:string) => id === "general" ? Boolean(errors.cliente) : id === "mascotas" ? Boolean(errors.mascotas || errors.servicios) : id === "pago" ? Boolean(errors.pagos) : false;
   const save = (finalize=false) => onSave(form, finalize);
@@ -350,7 +383,7 @@ export default function OrderForm({ editingId, initialForm, initialTab = "genera
         <div><Label text="Domiciliario" htmlFor="service-courier"/><select id="service-courier" value={form.domiciliario} onChange={e=>upd("domiciliario",e.target.value)} className={`${IC} h-9 px-2 py-1 text-xs`}><option value="">Sin domicilio</option>{DOMICILIARIOS.map(d=><option key={d}>{d}</option>)}</select></div>
       </div><div className="rounded-lg bg-amber-50 border border-amber-100 p-2 text-[11px] text-amber-800"><b>Pendiente de recepción:</b> esta solicitud puede guardarse sin mascotas, servicios ni pago. Esos datos se completan cuando llegue el domiciliario.</div>{renderActions()}</div>}
 
-      {activeTab === "mascotas" && <div className="space-y-4">{!completing && <div className="rounded-xl bg-[#F8FAFC] p-4 text-[12px] text-[#6B7A99] border border-[rgba(27,43,75,0.06)]">Primero guarda la solicitud general. Cuando llegue el domiciliario, abre la solicitud desde el historial y pulsa <b>Completar</b> para registrar las mascotas y sus exámenes.</div>}{completing && <><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-[13px] text-[#6B7A99]"><span className="font-bold text-[#1B2B4B]">{form.mascotas.length}</span> mascota{form.mascotas.length!==1?"s":""} en esta orden</p><p className="text-[10px] text-[#6B7A99]">Veterinaria: <span className="font-semibold text-[#1B2B4B]">{form.cliente || "Sin seleccionar"}</span></p><p className="text-[10px] text-[#6B7A99]">Una orden puede contener varias mascotas y varios servicios por mascota.</p></div><div className="flex flex-wrap items-center gap-2"><button type="button" onClick={addPet} className="flex items-center gap-2 text-white text-[13px] font-bold px-4 py-2 rounded-xl" style={{background:"#2BB5C3"}}><Plus size={15}/>Agregar mascota</button><button type="button" disabled={saving} onClick={() => save(false)} className="flex items-center gap-2 text-white text-[13px] font-bold px-4 py-2 rounded-xl disabled:cursor-not-allowed disabled:opacity-60" style={{background:"#1B2B4B"}}><Save size={15}/>{saving ? "Guardando..." : "Guardar avances"}</button></div></div>{(errors.mascotas || errors.servicios) && <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-[12px] text-rose-700"><AlertCircle size={14} className="mt-0.5 shrink-0"/><div><p className="font-bold">Complete los datos antes de finalizar</p>{errors.mascotas && <p>{errors.mascotas}</p>}{errors.servicios && <p>{errors.servicios}</p>}</div></div>}{form.mascotas.length===0&&<div className="border border-dashed rounded-xl p-8 text-center text-[12px] text-[#6B7A99]">Aún no se han registrado mascotas.</div>}{form.mascotas.map((pet,i)=><PetCard key={pet.id} pet={pet} index={i} catalogo={catalogo} medico={{ nombre: form.nombreMedico, matricula: form.matriculaMedico }} onChange={updatePet} onMedicoChange={patch => setForm(f => ({ ...f, ...patch }))} onRemove={removePet} canRemove={form.mascotas.length>1} shouldAutoFocus={pet.id === focusPetId}/>)}</>}{renderActions(!completing)}</div>}
+      {activeTab === "mascotas" && <div className="space-y-4">{!completing && <div className="rounded-xl bg-[#F8FAFC] p-4 text-[12px] text-[#6B7A99] border border-[rgba(27,43,75,0.06)]">Primero guarda la solicitud general. Cuando llegue el domiciliario, abre la solicitud desde el historial y pulsa <b>Completar</b> para registrar las mascotas y sus exámenes.</div>}{completing && <><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-[13px] text-[#6B7A99]"><span className="font-bold text-[#1B2B4B]">{form.mascotas.length}</span> mascota{form.mascotas.length!==1?"s":""} en esta orden</p><p className="text-[10px] text-[#6B7A99]">Veterinaria: <span className="font-semibold text-[#1B2B4B]">{form.cliente || "Sin seleccionar"}</span></p><p className="text-[10px] text-[#6B7A99]">Una orden puede contener varias mascotas y varios servicios por mascota.</p></div><div className="flex flex-wrap items-center gap-2"><button type="button" onClick={addPet} className="flex items-center gap-2 text-white text-[13px] font-bold px-4 py-2 rounded-xl" style={{background:"#2BB5C3"}}><Plus size={15}/>Agregar mascota</button><button type="button" disabled={saving} onClick={() => save(false)} className="flex items-center gap-2 text-white text-[13px] font-bold px-4 py-2 rounded-xl disabled:cursor-not-allowed disabled:opacity-60" style={{background:"#1B2B4B"}}><Save size={15}/>{saving ? "Guardando..." : "Guardar avances"}</button></div></div>{(errors.mascotas || errors.servicios) && <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-[12px] text-rose-700"><AlertCircle size={14} className="mt-0.5 shrink-0"/><div><p className="font-bold">Complete los datos antes de finalizar</p>{errors.mascotas && <p>{errors.mascotas}</p>}{errors.servicios && <p>{errors.servicios}</p>}</div></div>}{form.mascotas.length===0&&<div className="border border-dashed rounded-xl p-8 text-center text-[12px] text-[#6B7A99]">Aún no se han registrado mascotas.</div>}{form.mascotas.map((pet,i)=><PetCard key={pet.id} pet={pet} index={i} catalogo={catalogo} combos={combos} medico={{ nombre: form.nombreMedico, matricula: form.matriculaMedico }} onChange={updatePet} onMedicoChange={patch => setForm(f => ({ ...f, ...patch }))} onRemove={removePet} canRemove={form.mascotas.length>1} shouldAutoFocus={pet.id === focusPetId}/>)}</>}{renderActions(!completing)}</div>}
 
       {activeTab === "pago" && <div className="space-y-4"><CourierPaymentsSummary ordenes={ordenes} onRegisterPayment={onRegisterPayment} />{!completing ? <div className="rounded-xl bg-[#F8FAFC] p-4 text-[12px] text-[#6B7A99]">El pago de esta orden se registra en la segunda etapa, cuando el domiciliario haya llegado y se conozcan los servicios reales.</div> : <PaymentBlock pagos={form.pagos} mascotas={form.mascotas} valorTotal={form.valorTotal} cliente={form.cliente} fecha={form.fecha} factura={factura} domiciliario={form.domiciliario} responsable={form.responsable} gastos={form.gastosDomiciliario ?? []} />}{completing && paymentStatus === "Pagado" && <button type="button" disabled={saving} onClick={() => save(true)} className="flex items-center gap-2 text-white text-[13px] font-bold px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-60"><Save size={15}/>Finalizar orden</button>}{renderActions()}</div>}
 

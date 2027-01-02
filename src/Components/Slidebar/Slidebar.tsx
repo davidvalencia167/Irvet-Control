@@ -12,6 +12,8 @@ interface SidebarProps {
   items?: SidebarItem[];
   activeModule?: string;
   onSelectModule?: (moduleKey: string) => void;
+  userName?: string;
+  userRole?: string;
 }
 
 const defaultItems: SidebarItem[] = [
@@ -32,7 +34,18 @@ export default function Sidebar({
   items = defaultItems,
   activeModule,
   onSelectModule,
+  userName,
+  userRole,
 }: SidebarProps) {
+  const initials = userName
+    ?.trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toLocaleUpperCase() || "IR";
+
   const getMenuIcon = (key: string) => {
     if (key === "pending") return CircleAlert;
     if (key === "clients") return Users;
@@ -110,11 +123,11 @@ export default function Sidebar({
             className="w-8 h-8 rounded-full flex items-center justify-center text-white text-[11px] font-bold shrink-0"
             style={{ background: "#2BB5C3" }}
           >
-            CA
+            {initials}
           </div>
           <div className="hidden min-w-0 flex-1 md:block">
-            <p className="text-white text-[12px] font-semibold truncate">Carlos</p>
-            <p className="text-white/35 text-[10px] truncate">Administrador</p>
+            <p className="text-white text-[12px] font-semibold truncate">{userName || "Usuario"}</p>
+            <p className="text-white/35 text-[10px] truncate">{userRole || ""}</p>
           </div>
           <ChevronDown size={13} className="hidden shrink-0 text-white/30 md:block" />
         </div>

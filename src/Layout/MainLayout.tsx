@@ -14,6 +14,7 @@ interface MainLayoutProps {
     activeModule?: string;
     onSelectModule?: (moduleKey: string) => void;
     userName?: string;
+    userRole?: string;
     onLogout?: () => void;
 }
 
@@ -28,6 +29,7 @@ export default function MainLayout({
     activeModule,
     onSelectModule,
     userName,
+    userRole,
     onLogout,
 }: MainLayoutProps) {
     return(
@@ -37,6 +39,8 @@ export default function MainLayout({
                 items={sidebarItems}
                 activeModule={activeModule}
                 onSelectModule={onSelectModule}
+                userName={userName}
+                userRole={userRole}
             />
             
             <div className="flex-1 flex flex-col overflow-hidden">
