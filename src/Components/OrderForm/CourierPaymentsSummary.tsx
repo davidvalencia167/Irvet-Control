@@ -280,13 +280,13 @@ export default function CourierPaymentsSummary({
               <table className="w-full min-w-245 table-fixed">
                 <thead className="bg-[#F8FAFC]">
                   <tr>
-                    <th className="w-[8%] px-2 py-2 text-left text-[9px] font-bold uppercase text-[#6B7A99]">Hora</th>
-                    <th className="w-[20%] px-2 py-2 text-left text-[9px] font-bold uppercase text-[#6B7A99]">Veterinaria</th>
-                    <th className="w-[10%] px-1 py-2 text-left text-[9px] font-bold uppercase text-[#6B7A99]">N° orden</th>
-                    <th className="w-[30%] px-2 py-2 text-left text-[9px] font-bold uppercase text-[#6B7A99]">Exámenes de la orden</th>
-                    <th className="w-[14%] px-1 py-2 text-left text-[9px] font-bold uppercase text-[#6B7A99]">Método de pago</th>
-                    <th className="w-[9%] px-1 py-2 text-right text-[9px] font-bold uppercase text-[#6B7A99]">Valor sugerido</th>
-                    <th className="w-[9%] px-1 py-2 text-right text-[9px] font-bold uppercase text-[#6B7A99]">Valor pagado</th>
+                    <th className="w-[8%] px-2 py-1.5 text-left text-[9px] font-bold uppercase text-[#6B7A99]">Hora</th>
+                    <th className="w-[20%] px-2 py-1.5 text-left text-[9px] font-bold uppercase text-[#6B7A99]">Veterinaria</th>
+                    <th className="w-[10%] px-1 py-1.5 text-left text-[9px] font-bold uppercase text-[#6B7A99]">N° orden</th>
+                    <th className="w-[25%] px-2 py-1.5 text-left text-[9px] font-bold uppercase text-[#6B7A99]">Exámenes de la orden</th>
+                    <th className="w-[15%] px-1 py-1.5 text-left text-[9px] font-bold uppercase text-[#6B7A99]">Método de pago</th>
+                    <th className="w-[8%] px-1 py-1.5 text-right text-[9px] font-bold uppercase text-[#6B7A99]">Valor sugerido</th>
+                    <th className="w-[14%] px-1 py-1.5 text-right text-[9px] font-bold uppercase text-[#6B7A99]">Valor pagado</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -324,14 +324,14 @@ export default function CourierPaymentsSummary({
                     };
                     return (
                       <tr key={labRow.key} className="border-t border-slate-100 text-[11px] hover:bg-[#F8FAFC]">
-                        <td className="whitespace-nowrap px-2 py-2 font-semibold text-[#1B2B4B]">{order.horaSolicitud || "—"}</td>
-                        <td className="truncate px-2 py-2 text-[#1B2B4B]" title={order.cliente}>{order.cliente || "—"}</td>
-                        <td className="px-1 py-2 align-top font-mono text-[10px] leading-4 text-[#1B2B4B]">{labRow.numeroOrden}</td>
-                        <td className="px-2 py-2 align-top text-[#1B2B4B]" title={labRow.exams.join(", ") || "Sin exámenes"}>
+                        <td className="whitespace-nowrap px-2 py-1 align-middle font-semibold text-[#1B2B4B]">{order.horaSolicitud || "—"}</td>
+                        <td className="truncate px-2 py-1 align-middle text-[#1B2B4B]" title={order.cliente}>{order.cliente || "—"}</td>
+                        <td className="whitespace-nowrap px-1 py-1 align-middle font-mono text-[10px] leading-4 text-[#1B2B4B]">{labRow.numeroOrden}</td>
+                        <td className="truncate whitespace-nowrap px-2 py-1 align-middle text-[#1B2B4B]" title={labRow.exams.join(", ") || "Sin exámenes"}>
                           {labRow.exams.length > 0 ? labRow.exams.map(examAbbreviation).join(", ") : "—"}
                         </td>
-                        <td className="px-1 py-2 align-top">
-                          <p className="mb-1 truncate text-[9px] text-[#6B7A99]" title={paymentMethods(paidPayments)}>
+                        <td className="px-1 py-1 align-middle">
+                          <p className="mb-0.5 truncate text-[9px] leading-3 text-[#6B7A99]" title={paymentMethods(paidPayments)}>
                             Registrado: {paymentMethods(paidPayments)}
                           </p>
                           <select
@@ -342,37 +342,39 @@ export default function CourierPaymentsSummary({
                               [labRow.key]: { ...draft, method: event.target.value },
                             }))}
                             disabled={rowSaving}
-                            className="w-full rounded border border-slate-200 bg-white px-1 py-1 text-[10px] text-[#1B2B4B]"
+                            className="h-7 w-full rounded border border-slate-200 bg-white px-1 text-[10px] text-[#1B2B4B]"
                           >
                             <option value="">Método...</option>
                             {MEDIOS_PAGO.map((method) => <option key={method} value={method}>{method}</option>)}
                           </select>
                         </td>
-                        <td className="whitespace-nowrap px-1 py-2 text-right text-[10px] font-semibold text-[#1B2B4B]">{formatMoney(labRow.suggested)}</td>
-                        <td className="px-1 py-2 align-top text-right">
-                          <p className="whitespace-nowrap text-[10px] font-semibold text-emerald-700">{formatMoney(rowPaid)}</p>
-                          <input
-                            aria-label={`Nuevo pago para orden ${labRow.numeroOrden}`}
-                            type="number"
-                            min="1"
-                            step="1"
-                            value={draft.amount}
-                            onChange={(event) => setPaymentDrafts((current) => ({
-                              ...current,
-                              [labRow.key]: { ...draft, amount: event.target.value },
-                            }))}
-                            disabled={rowSaving}
-                            placeholder="Nuevo pago"
-                            className="mt-1 w-full min-w-16 rounded border border-slate-200 px-1 py-1 text-right text-[10px] font-normal text-[#1B2B4B]"
-                          />
-                          <button
-                            type="button"
-                            onClick={registerPayment}
-                            disabled={rowSaving || !draft.method || Number(draft.amount) <= 0}
-                            className="mt-1 rounded bg-[#2BB5C3] px-1.5 py-1 text-[9px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            {rowSaving ? "Guardando..." : "Registrar"}
-                          </button>
+                        <td className="whitespace-nowrap px-1 py-1 align-middle text-right text-[10px] font-semibold text-[#1B2B4B]">{formatMoney(labRow.suggested)}</td>
+                        <td className="px-1 py-1 align-middle text-right">
+                          <p className="whitespace-nowrap text-[10px] font-semibold leading-3 text-emerald-700">{formatMoney(rowPaid)}</p>
+                          <div className="mt-0.5 flex items-center justify-end gap-1">
+                            <input
+                              aria-label={`Nuevo pago para orden ${labRow.numeroOrden}`}
+                              type="number"
+                              min="1"
+                              step="1"
+                              value={draft.amount}
+                              onChange={(event) => setPaymentDrafts((current) => ({
+                                ...current,
+                                [labRow.key]: { ...draft, amount: event.target.value },
+                              }))}
+                              disabled={rowSaving}
+                              placeholder="Nuevo pago"
+                              className="h-7 w-20 min-w-0 rounded border border-slate-200 px-1 text-right text-[10px] font-normal text-[#1B2B4B]"
+                            />
+                            <button
+                              type="button"
+                              onClick={registerPayment}
+                              disabled={rowSaving || !draft.method || Number(draft.amount) <= 0}
+                              className="h-7 whitespace-nowrap rounded bg-[#2BB5C3] px-1.5 text-[9px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              {rowSaving ? "Guardando..." : "Registrar"}
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
